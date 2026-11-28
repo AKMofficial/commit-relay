@@ -1,0 +1,40 @@
+name: Dependabot auto-merge
+
+# Arms GitHub's auto-merge on Dependabot's patch and minor bumps, so they land
+# by themselves once every required check in the main ruleset is green. A major
+# bump is left alone for a human to read.
+#
+# This never skips review. The main ruleset still gates the merge: every
+# required check must pass and the code owner must approve. What it removes is
+# the second visit: approve once and the PR merges by itself when green.
+# Needs "Allow auto-merge" on in the repository settings.
+#
+# `pull_request`, never `pull_request_target`, and no checkout: this job never
+# runs code from the pull request, it only reads Dependabot's metadata.
+
+on:
+  pull_request:
+
+# Nothing at the workflow level. Every permission below is job-scoped.
+permissions: {}
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'AKMofficial/commit-relay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Enable auto-merge for patch and minor bumps
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
