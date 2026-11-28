@@ -125,10 +125,10 @@ export function decidePush(
   }
 
   // A branch create only; a tag's `before` is all zeros on every first push and
-  // has its own rollup-free path (9.8).
-  if (ref.kind === 'branch' && event.before === ZERO_SHA && event.created) {
-    return { kind: 'rollup', rollupKind: 'branch_create', commits: event.commits, ref, route };
-  }
+  // has its own rollup-free path (9.8). A new branch that brings its own commits
+  // posts them one by one like any other push, so the messages are visible; only
+  // a branch with nothing new on it (cut from an existing commit) rolls up.
+  const branchCreate = ref.kind === 'branch' && event.before === ZERO_SHA && event.created;
 
   const survivors: NormalizedCommit[] = [];
   const mergeCandidates = new Set<string>();
@@ -149,7 +149,12 @@ export function decidePush(
     survivors.push(commit);
   }
 
-  if (survivors.length === 0) return skip('no_commits', route.matchedRoute);
+  if (survivors.length === 0) {
+    if (branchCreate) {
+      return { kind: 'rollup', rollupKind: 'branch_create', commits: event.commits, ref, route };
+    }
+    return skip('no_commits', route.matchedRoute);
+  }
 
   // Either reading of GitHub's array cap collapses the push to one line (9.8).
   if (

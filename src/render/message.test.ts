@@ -53,6 +53,7 @@ const rollup: RollupView = {
   refName: 'main',
   fileCount: 48,
   authors: ['jane-doe', 'sam-lee'],
+  headSubject: null,
   compareUrl: 'https://github.com/your-org/your-repo/compare/abc1234...def5678',
   headCommitUrl: 'https://github.com/your-org/your-repo/commit/def5678',
 };
@@ -349,6 +350,7 @@ describe('the byte ceiling', () => {
           refName: 'main',
           fileCount: 12,
           authors: ['a', 'b', 'c', 'd', 'e', 'f'],
+          headSubject: 'subject '.repeat(2000),
           compareUrl: 'https://github.com/your-org/your-repo/compare/a...b',
           headCommitUrl: 'https://github.com/your-org/your-repo/commit/b',
         },
@@ -503,6 +505,37 @@ describe('buildRollupTable', () => {
     const html = buildRollupTable({ ...rollup, authors }, tight);
     expect(byteLength(html)).toBeLessThanOrEqual(tight.contentMaxBytes);
     expect(html).toContain('+495 more');
+  });
+
+  it('shows the head commit subject in a Latest commit row under the ref', () => {
+    const html = buildRollupTable({ ...rollup, headSubject: 'Add <b>login</b> & signup' }, lim);
+    expect(html).toBe(
+      GOLDEN_ROLLUP_CAP.replace(
+        doc('<tr><td nowrap><strong>Branch&nbsp;</strong></td><td>main<br>', '</td></tr>', ''),
+        doc(
+          '<tr><td nowrap><strong>Branch&nbsp;</strong></td><td>main<br>',
+          '</td></tr>',
+          '<tr><td nowrap><strong>Latest commit&nbsp;</strong></td>' +
+            '<td>Add &lt;b&gt;login&lt;/b&gt; &amp; signup<br>',
+          '</td></tr>',
+          '',
+        ),
+      ),
+    );
+  });
+
+  it('drops the author list before the subject row when space runs out', () => {
+    const authors = Array.from({ length: 5 }, (_, i) => `author-${i}-${'x'.repeat(40)}`);
+    const view = { ...rollup, authors, headSubject: 'Add login' };
+    const full = buildRollupTable(view, lim);
+    const noAuthors = buildRollupTable(view, { ...lim, contentMaxBytes: contentBytes(full) - 1 });
+    expect(noAuthors).toContain('<td>Add login<br>');
+    expect(noAuthors).not.toContain('Authors:');
+
+    const tighter = { ...lim, contentMaxBytes: contentBytes(noAuthors) - 1 };
+    const last = buildRollupTable(view, tighter);
+    expect(last).not.toContain(S.latestCommit);
+    expect(contentBytes(last)).toBeLessThanOrEqual(tighter.contentMaxBytes);
   });
 });
 
