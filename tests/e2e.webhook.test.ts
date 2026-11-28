@@ -78,12 +78,15 @@ interface RollupTable {
   label: string;
   compare: string;
   linkText?: string;
+  /** The head commit's subject, shown in the Latest commit row. */
+  latest: string;
 }
 
 function rollupTable(v: RollupTable): string {
   return document_(
     row('Repository', 'your-org/your-repo') +
       row('Branch', v.branch) +
+      row('Latest commit', v.latest) +
       row('Files', v.files) +
       row('Changes', 'N/A'),
     v.label,
@@ -194,16 +197,37 @@ describe('push.normal.json, 3 commits on an allowed branch', () => {
 });
 
 describe('the rollup fixtures', () => {
-  it('push.branch-create.json posts exactly one branch-create rollup', async () => {
+  it('push.branch-create.json posts each new commit with its message, in order', async () => {
     const r = relay({ env: { BRANCHES: 'main,release/*' } });
 
     const res = await r.relay(loadFixture('push.branch-create.json'));
+
+    expect(res.status).toBe(202);
+    const commits = commitsOf('push.branch-create.json');
+    expect(r.basecamp.calls).toHaveLength(commits.length);
+    r.basecamp.contents().forEach((content, i) => {
+      expect(content).toContain('<td>release/2.0<br>');
+      expect(content).toContain(commits[i]!.message);
+      expect(content).not.toContain('Individual commits are not shown');
+    });
+  });
+
+  it('a new branch with no commits of its own posts one branch-create rollup', async () => {
+    const r = relay({ env: { BRANCHES: 'main,release/*' } });
+    const commits = (
+      JSON.parse(FIXTURES['push.branch-create.json'] as string) as {
+        commits: Array<Record<string, unknown>>;
+      }
+    ).commits.map((c) => ({ ...c, distinct: false }));
+
+    const res = await r.relay(mutated('push.branch-create.json', { commits }));
 
     expect(res.status).toBe(202);
     expect(r.basecamp.calls).toHaveLength(1);
     expect(r.basecamp.contents()[0]).toBe(
       rollupTable({
         branch: 'release/2.0',
+        latest: 'Prepare release 2.0 (step 4)',
         files: '1',
         authors: 'jane-doe, sam-lee',
         label: 'New branch created',
@@ -223,6 +247,7 @@ describe('the rollup fixtures', () => {
     expect(r.basecamp.contents()[0]).toBe(
       rollupTable({
         branch: 'main',
+        latest: 'Rebased work (2)',
         files: 'N/A',
         authors: 'jane-doe, sam-lee',
         label: 'Force push',
@@ -254,14 +279,16 @@ describe('the rollup fixtures', () => {
     expect(r.basecamp.contents()[0]).toBe(
       rollupTable({
         branch: 'main',
+        latest: 'Batch import step 30',
         files: '31',
         authors: 'jane-doe, sam-lee',
         label: 'More commits in this push',
         compare: 'https://github.com/your-org/your-repo/compare/da2933c8e6cd...08bb95241b07',
       }),
     );
-    // The rollup carries no count of any kind (9.8).
-    expect(r.basecamp.contents()[0]).not.toMatch(/\b30\b/);
+    // The rollup carries no count of any kind (9.8); the 30 in the head
+    // commit's own subject is the only one allowed.
+    expect(r.basecamp.contents()[0]?.replace('Batch import step 30', '')).not.toMatch(/\b30\b/);
   });
 });
 

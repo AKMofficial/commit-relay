@@ -4,7 +4,7 @@
 import type { Deps } from '../../runtime/deps.ts';
 import { byteLength } from '../../core/bytes.ts';
 import type { RelayJob, QueuedJob } from '../../core/types.ts';
-import { rollupAuthors, toQueuedJob } from '../../core/types.ts';
+import { headSubject, rollupAuthors, toQueuedJob } from '../../core/types.ts';
 import { recordDrop } from '../../relay/drop.ts';
 import type { AsyncTier } from '../types.ts';
 
@@ -38,6 +38,7 @@ export function capOversizeJob(job: RelayJob, maxBytes = QUEUE_MESSAGE_MAX_BYTES
       kind: 'cap',
       fileCount: job.rollup?.fileCount ?? job.changedPathCount ?? null,
       authors: job.rollup?.authors ?? rollupAuthors(job.commits),
+      headSubject: job.rollup?.headSubject ?? headSubject(job.commits),
     },
   };
   return { job: collapsed, bytes: byteLength(JSON.stringify(collapsed)), oversize: true };

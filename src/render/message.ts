@@ -98,6 +98,8 @@ export interface RollupView {
   refName: string;
   fileCount: number | null;
   authors: string[];
+  /** First line of the head commit's message; null leaves the row out. */
+  headSubject: string | null;
   compareUrl: string | null;
   /** The pushed head. A force push links here instead of the comparison. */
   headCommitUrl: string | null;
@@ -126,9 +128,14 @@ export function buildRollupTable(r: RollupView, lim: RenderLimits): string {
 
   // Changes is always N/A here: the compare endpoint's commits[] carries
   // no per-commit stats, and fetching them is the subrequest cost the cap avoids.
-  const rows =
+  // The head's subject line sits right under the ref, so a rollup still says
+  // what the push is even though no commit is posted on its own.
+  const subject =
+    r.headSubject === null ? '' : renderMessageBody(r.headSubject, lim.bodyMaxCodePoints);
+  const rowsFor = (withSubject: boolean): string =>
     pair(S.repository, plain(r.repoFullName)) +
     pair(refLabel(r.refKind), plain(r.refName)) +
+    (withSubject && subject !== '' ? pair(S.latestCommit, subject) : '') +
     pair(S.files, fileCount === null ? UNAVAILABLE : `${fileCount}`) +
     pair(S.changes, UNAVAILABLE);
 
@@ -138,24 +145,27 @@ export function buildRollupTable(r: RollupView, lim: RenderLimits): string {
       ? distinctAuthors.join(', ')
       : `${distinctAuthors.slice(0, 5).join(', ')}, +${distinctAuthors.length - 5} more`;
 
-  let footer = withLinkBelow(`${S.commitsNotShown}<br>${S.authors}: ${authors}`, link);
-  let html = assembleDocument(
-    rows,
-    // Besides the force-push link and Files row above, the only per-kind
-    // difference. No free-text label ever reaches the renderer.
-    ROLLUP_LABEL[r.kind],
-    // No count of any kind: nothing posted individually, and commits[] is capped at
-    // 2048 with an oversized payload never delivered, so any figure here is a floor.
-    footer,
-  );
+  const withAuthors = withLinkBelow(`${S.commitsNotShown}<br>${S.authors}: ${authors}`, link);
+  const bare = withLinkBelow(S.commitsNotShown, link);
 
-  if (!fitsContent(html, lim.contentMaxBytes)) {
-    footer = withLinkBelow(S.commitsNotShown, link);
-    html = assembleDocument(rows, ROLLUP_LABEL[r.kind], footer);
+  // Degrade in order: drop the author list, then the subject row. Besides the
+  // force-push link and Files row above, the label is the only per-kind
+  // difference; no free-text label ever reaches the renderer. No count of any
+  // kind: commits[] is capped at 2048 with an oversized payload never
+  // delivered, so any figure here would be a floor.
+  const levels: ReadonlyArray<readonly [boolean, string]> = [
+    [true, withAuthors],
+    [true, bare],
+    [false, bare],
+  ];
+  let html = '';
+  for (const [withSubject, footer] of levels) {
+    html = assembleDocument(rowsFor(withSubject), ROLLUP_LABEL[r.kind], footer);
+    if (fitsContent(html, lim.contentMaxBytes)) break;
   }
 
-  // No third level: clipping the assembled document would leave tags unclosed,
-  // and 8.5 says drop rather than post malformed HTML.
+  // No further level: clipping the assembled document would leave tags
+  // unclosed, and 8.5 says drop rather than post malformed HTML.
   if (!fitsContent(html, lim.contentMaxBytes)) {
     throw new ContentUnrenderableError(contentBytes(html), lim.contentMaxBytes);
   }

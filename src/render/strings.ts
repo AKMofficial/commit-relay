@@ -12,6 +12,7 @@ export const S = {
   rollupBranchCreate: 'New branch created',
   rollupForced: 'Force push',
   commitsNotShown: 'Individual commits are not shown for this push.',
+  latestCommit: 'Latest commit',
   authors: 'Authors',
   viewCommit: 'View the commit',
   viewComparison: 'View the full comparison',

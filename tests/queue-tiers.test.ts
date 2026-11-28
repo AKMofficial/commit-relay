@@ -9,7 +9,7 @@ import { queuedJobSchema } from '../src/queue/queued-job-schema.ts';
 import type { Deps } from '../src/runtime/deps.ts';
 import type { LogFn } from '../src/obs/log.ts';
 import type { NormalizedCommit, QueuedJob, RelayResult } from '../src/core/types.ts';
-import { toQueuedJob } from '../src/core/types.ts';
+import { HEAD_SUBJECT_MAX_CODE_POINTS, toQueuedJob } from '../src/core/types.ts';
 import { createFakeMetrics } from './fake-metrics.ts';
 import { job as makeJob, commit, asPush, asQueuedPush, asQueuedPullRequest, pullRequestJob } from './push-job.ts';
 import { createSubrequestBudget } from '../src/core/subrequests.ts';
@@ -60,7 +60,24 @@ describe('capOversizeJob', () => {
     const sized = capOversizeJob(makeJob({ commits }), 512);
     expect(sized.oversize).toBe(true);
     expect(asPush(sized.job).commits).toEqual([]);
-    expect(asPush(sized.job).rollup).toEqual({ kind: 'cap', fileCount: null, authors: ['octocat', 'Ada'] });
+    expect(asPush(sized.job).rollup).toEqual({
+      kind: 'cap',
+      fileCount: null,
+      authors: ['octocat', 'Ada'],
+      headSubject: `${'z'.repeat(HEAD_SUBJECT_MAX_CODE_POINTS - 1)}…`,
+    });
+  });
+
+  it('keeps a collapsed job small however long the head subject is', () => {
+    const sized = capOversizeJob(
+      makeJob({ commits: [commit('a', { message: 'q'.repeat(8_000) })] }),
+      2_000,
+    );
+    expect(sized.oversize).toBe(true);
+    expect(sized.bytes).toBeLessThanOrEqual(2_000);
+    expect(Array.from(asPush(sized.job).rollup?.headSubject ?? '')).toHaveLength(
+      HEAD_SUBJECT_MAX_CODE_POINTS,
+    );
   });
 
   it('preserves changedPathCount as fileCount when collapsing a per-commit job', () => {

@@ -123,10 +123,31 @@ describe('the closed reason vocabulary', () => {
 });
 
 describe('the fixture catalogue (17.4)', () => {
-  it('push.branch-create.json produces one branch_create rollup', () => {
+  it('push.branch-create.json posts its four new commits one by one', () => {
     const { decision } = decide(branchCreateRaw);
+    expect(decision).toMatchObject({ kind: 'commits' });
+    if (decision.kind === 'commits') expect(decision.commits).toHaveLength(4);
+  });
+
+  it('a branch create with no distinct commits produces one branch_create rollup', () => {
+    const parsed = JSON.parse(branchCreateRaw) as { commits: Array<Record<string, unknown>> };
+    const raw = JSON.stringify({
+      ...parsed,
+      commits: parsed.commits.map((c) => ({ ...c, distinct: false })),
+    });
+    const { decision } = decide(raw);
     expect(decision).toMatchObject({ kind: 'rollup', rollupKind: 'branch_create' });
     if (decision.kind === 'rollup') expect(decision.commits).toHaveLength(4);
+  });
+
+  it('a branch create with no commits at all produces one branch_create rollup', () => {
+    const raw = JSON.stringify({ ...(JSON.parse(branchCreateRaw) as object), commits: [] });
+    expect(decide(raw).decision).toMatchObject({ kind: 'rollup', rollupKind: 'branch_create' });
+  });
+
+  it('a branch create over the commit cap produces a cap rollup', () => {
+    const { decision } = decide(branchCreateRaw, { MAX_COMMITS_PER_PUSH: '2' });
+    expect(decision).toMatchObject({ kind: 'rollup', rollupKind: 'cap' });
   });
 
   it('push.branch-delete.json is dropped with branch_deleted', () => {
