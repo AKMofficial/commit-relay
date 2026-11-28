@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
 ### Changed
 
 - Pushing a new branch now posts each of its new commits with its message, like
@@ -19,6 +21,20 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   characters, so it says what the push is. The row is dropped before the
   message is, if a tight `CONTENT_MAX_BYTES` leaves no room for it. Jobs
   queued before this release render without the row.
+
+### Security
+
+- hono 4.13.18 (from 4.13.17). Of its four advisories, one reaches
+  commit-relay: GHSA-39q9-qp46-w8xg, where `bodyLimit()` kept one object per
+  transfer chunk, so a body within `MAX_BODY_BYTES` sent in tiny chunks could
+  use far more memory than its size. The webhook route runs `bodyLimit()` after
+  the path check and rate limit but before HMAC verification, so this was
+  reachable without the secret, capped by `RATE_LIMIT_PER_MINUTE`. The other
+  three are in `validator()`, `mount()` and `serveStatic()`, which
+  commit-relay does not use.
+- @hono/node-server 2.1.8 (from 2.1.6), Node and Docker targets only. 2.1.7
+  fixes GHSA-fj57-4f93-cfw6 in `serveStatic()`, which commit-relay does not
+  use; 2.1.8 fixes response streaming when a client disconnects early.
 
 ## [0.1.2] - 2026-11-17
 
@@ -147,7 +163,8 @@ What counts as a breaking change, so nobody has to guess:
 | The rendered table's row order or layout | **Minor**: it is output, not API. |
 | A default value changing | **Minor**, and always called out under `Changed`. |
 
-[Unreleased]: https://github.com/AKMofficial/commit-relay/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/AKMofficial/commit-relay/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AKMofficial/commit-relay/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/AKMofficial/commit-relay/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/AKMofficial/commit-relay/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/AKMofficial/commit-relay/releases/tag/v0.1.0
