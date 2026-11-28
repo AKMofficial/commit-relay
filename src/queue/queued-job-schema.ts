@@ -41,6 +41,7 @@ const pushJob = z
         kind: z.enum(ROLLUP_KINDS),
         fileCount: count.nullable(),
         authors: z.array(z.string()),
+        headSubject: z.string().nullable().optional(),
       })
       .optional(),
     resumeAtSeq: count.optional(),

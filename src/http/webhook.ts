@@ -16,7 +16,7 @@ import type {
   PushJob,
   RelayJob,
 } from '../core/types.ts';
-import { rollupAuthors } from '../core/types.ts';
+import { headSubject, rollupAuthors } from '../core/types.ts';
 import {
   decidePullRequest,
   decidePush,
@@ -207,6 +207,7 @@ function buildJob(
             kind: decision.rollupKind,
             fileCount: event.changedPathCount,
             authors: rollupAuthors(decision.commits),
+            headSubject: headSubject(decision.commits),
           },
         }
       : {}),

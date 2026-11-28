@@ -93,7 +93,7 @@ GitHub tells commit-relay about each push. commit-relay checks the message reall
 
 Good to know:
 
-- **Big pushes become one message.** More than 15 commits in one push, a new branch, or a force push posts a single summary instead of one message per commit.
+- **Big pushes become one message.** More than 15 commits in one push, or a force push, posts a single summary instead of one message per commit. The summary still shows the latest commit's subject line. Pushing a new branch posts its commits one by one like any other push; only a branch with no new commits of its own is announced as a summary.
 - **Commits from one push arrive in order.** Two pushes at the same moment can mix.
 - **You may see a commit twice** after a squash or rebase merge, because GitHub gives those commits new IDs.
 - **GitHub doesn't retry by itself.** If a delivery fails, open **Recent Deliveries** and click **Redeliver**. That button works for 3 days.

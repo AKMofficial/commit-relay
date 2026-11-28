@@ -765,18 +765,33 @@ describe('gate 10: filter, route, enqueue', () => {
   });
 
   it('selects the cap, branch_create and forced rollups', async () => {
-    const cases: Array<[string, string]> = [
-      ['cap', large],
-      ['branch_create', branchCreate],
-      ['forced', forced],
+    // A branch create rolls up only when it brings no distinct commits of its own.
+    const created = JSON.parse(branchCreate) as { commits: Array<Record<string, unknown>> };
+    const emptyBranch = JSON.stringify({
+      ...created,
+      commits: created.commits.map((c) => ({ ...c, distinct: false })),
+    });
+    const cases: Array<[string, string, string]> = [
+      ['cap', large, 'Batch import step 30'],
+      ['branch_create', emptyBranch, 'Prepare release 2.0 (step 4)'],
+      ['forced', forced, 'Rebased work (2)'],
     ];
-    for (const [kind, text] of cases) {
+    for (const [kind, text, subject] of cases) {
       const { jobs, tier } = recorder_tier();
       const env = createEnv({ BRANCHES: 'main,release/**' });
       await handlerWith(tier)(request('/webhook', await signedInit(fixture(text))), env);
       expect([kind, asPush(jobs[0]!).rollup?.kind]).toEqual([kind, kind]);
+      expect([kind, asPush(jobs[0]!).rollup?.headSubject]).toEqual([kind, subject]);
       expect(asPush(jobs[0]!).commits).toEqual([]);
     }
+  });
+
+  it('enqueues a new branch with its own commits as per-commit lines', async () => {
+    const { jobs, tier } = recorder_tier();
+    const env = createEnv({ BRANCHES: 'main,release/**' });
+    await handlerWith(tier)(request('/webhook', await signedInit(fixture(branchCreate))), env);
+    expect(asPush(jobs[0]!).rollup).toBeUndefined();
+    expect(asPush(jobs[0]!).commits).toHaveLength(4);
   });
 
   it('counts rollup files as a union of paths and authors as distinct names', async () => {

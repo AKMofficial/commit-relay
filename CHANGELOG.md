@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Changed
+
+- Pushing a new branch now posts each of its new commits with its message, like
+  any other push. Before, every new branch became a "New branch created" summary
+  with no commit message at all. A new branch still becomes one summary when it
+  has no commits of its own (cut from an existing commit) or goes over
+  `MAX_COMMITS_PER_PUSH`.
+- Every summary (force push, over the cap, empty new branch) now has a
+  **Latest commit** row with the head commit's subject line, clipped to 200
+  characters, so it says what the push is. The row is dropped before the
+  message is, if a tight `CONTENT_MAX_BYTES` leaves no room for it. Jobs
+  queued before this release render without the row.
+
 ## [0.1.2] - 2026-11-17
 
 ### Security

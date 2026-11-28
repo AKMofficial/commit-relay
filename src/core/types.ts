@@ -140,7 +140,14 @@ export interface PushJob extends JobBase {
   changedPathCount?: number | null;
   /** `fileCount` is the ingest-time union of the changed paths across commits:
    *  the rollup fetches nothing, and summing per-commit counts would double-count. */
-  rollup?: { kind: RollupKind; fileCount: number | null; authors: string[] };
+  /** `headSubject` is the first line of the pushed head's message, so a rollup
+   *  still says what the push is. Optional: jobs queued before it existed lack it. */
+  rollup?: {
+    kind: RollupKind;
+    fileCount: number | null;
+    authors: string[];
+    headSubject?: string | null;
+  };
   /** First seq to post; earlier seqs were posted by a prior invocation (Workers
    *  redelivery). Push-only on purpose: a single-post job has no partial
    *  progress, and keeping it off `PullRequestJob` makes the compiler say so. */
@@ -196,6 +203,24 @@ export function toQueuedJob(job: RelayJob): QueuedJob {
   void target;
   void options;
   return rest;
+}
+
+/** A rollup is the fallback for a push too big to post, including one collapsed
+ *  for the queue's 128 KB ceiling, so its subject must stay small however long
+ *  the commit's first line is. */
+export const HEAD_SUBJECT_MAX_CODE_POINTS = 200;
+
+/** First line of the newest commit's message (GitHub lists oldest first),
+ *  clipped by code point, or null when the push carries none. The message was
+ *  already sanitized at parse. */
+export function headSubject(commits: readonly NormalizedCommit[]): string | null {
+  const head = commits.at(-1);
+  if (head === undefined) return null;
+  const subject = (head.message.split('\n', 1)[0] ?? '').trim();
+  if (subject === '') return null;
+  const chars = Array.from(subject);
+  if (chars.length <= HEAD_SUBJECT_MAX_CODE_POINTS) return subject;
+  return `${chars.slice(0, HEAD_SUBJECT_MAX_CODE_POINTS - 1).join('').trimEnd()}…`;
 }
 
 /** Distinct `author.username ?? author.name`, in first-seen order (8.4). */
