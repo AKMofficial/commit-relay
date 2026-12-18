@@ -38,6 +38,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # The image stays on Node 24 LTS. Without this, every grouped PR carried the
+    # Node 26 major bump, so the patched Node 24 digests were never proposed.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker:
         patterns:

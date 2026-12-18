@@ -15,10 +15,13 @@ engineStrict: true
 # GHSA-587h-7wmj-h5pm and four more, transitive via vitest
 # GHSA-mrhx-c7xc-m3w5, @cloudflare/vitest-plugin pins zod 4.6.5
 # GHSA-xjj6-f33q-929c, miniflare pins undici 7.29.1
+# GHSA-p4f5-76q4-ffq7 (vite < 7.3.8), transitive via vitest
+# GHSA-37g9-w4hg-h9qr (ws < 8.23.0), miniflare pins ws 8.21.0
 overrides:
   sharp: ">=0.35.4"
   undici: ">=7.30.1 <8"
-  vite: ">=7.3.7 <8"
+  vite: ">=7.3.8 <8"
+  ws: ">=8.23.0 <9"
   zod: ">=4.6.6 <5"
 
 # GHSA-fc5q-39xc-vjpf (picomatch <= 4.0.7, ReDoS on repeated extglobs): no patched
