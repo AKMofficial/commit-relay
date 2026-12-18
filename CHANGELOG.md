@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+### Security
+
+- The container image runs Node 24.24.0 (from 24.22.1), which carries the
+  Node.js November and December 2026 security releases (24.22.3 and 24.24.0):
+  high-severity fixes in HTTP/2 stream and buffer handling, TLS renegotiation,
+  resumption and server identity checks, and public PEM parsing. The Workers
+  target does not run Node and is unaffected.
+- @hono/node-server 2.1.11 (from 2.1.8), Node and Docker targets only. It fixes
+  request body recovery after a client disconnect. Its two advisories,
+  GHSA-8wcc-wqxr-28qp and GHSA-qhm2-7mpr-ghjp, need WebSocket support, which
+  commit-relay does not enable.
+- Development dependencies only, none of which ship in the image or the Worker:
+  cross-spawn 7.1.2 via eslint (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+  GHSA-w3gc-668g-rf8f, all Windows-only), minimatch 11.0.10
+  (GHSA-3924-r96c-gp9w), and overrides for vite 7.3.8 under vitest
+  (GHSA-p4f5-76q4-ffq7, a network-exposed dev server; tests never start one)
+  and ws 8.23.2 under miniflare (GHSA-37g9-w4hg-h9qr).
+
 ## [0.2.0] - 2026-11-28
 
 ### Changed
@@ -163,7 +183,8 @@ What counts as a breaking change, so nobody has to guess:
 | The rendered table's row order or layout | **Minor**: it is output, not API. |
 | A default value changing | **Minor**, and always called out under `Changed`. |
 
-[Unreleased]: https://github.com/AKMofficial/commit-relay/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AKMofficial/commit-relay/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/AKMofficial/commit-relay/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AKMofficial/commit-relay/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/AKMofficial/commit-relay/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/AKMofficial/commit-relay/compare/v0.1.0...v0.1.1

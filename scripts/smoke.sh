@@ -59,7 +59,7 @@ docker run -d --name "$MOCK" \
   --network "container:${APP}" \
   -v "${REPO_ROOT}/scripts:/repo/scripts:ro" \
   -v "${REPO_ROOT}/src:/repo/src:ro" \
-  node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 node /repo/scripts/mock-basecamp.ts >/dev/null
+  node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f node /repo/scripts/mock-basecamp.ts >/dev/null
 
 # The only assertions below (healthz, 401) never reach Basecamp, so a mock that
 # died on startup would go unnoticed and the run would still report PASS.
