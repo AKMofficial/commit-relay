@@ -32,7 +32,7 @@
     "screenshot": "node scripts/render-screenshot.ts"
   },
   "dependencies": {
-    "hono": "^4",
+    "hono": "^5",
     "zod": "^4"
   },
   "optionalDependencies": {
