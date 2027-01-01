@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Security
+
+- hono 4.13.28 (from 4.13.18). Of the advisories fixed in between, none reaches
+  commit-relay: they are in the AWS Lambda adapters, `validator()`, `mount()`,
+  `except()`, `TrieRouter`, JSX streaming, routes with a regexp parameter, and
+  streamed `GET` bodies, none of which it uses.
+- @hono/node-server 2.1.13 (from 2.1.11), Node and Docker targets only. A `Host`
+  header that could carry a path, and a request path with an encoded dot segment
+  (`%2e`), are now refused. This matters when a reverse proxy in front of
+  commit-relay blocks paths such as `/health/detail` (GHSA-9p9w-j23h-x3px,
+  GHSA-2qhq-466j-6xf6).
+- Development dependencies only, none of which ship in the image or the Worker:
+  ws 8.23.4 under miniflare (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525) and
+  minimatch 11.0.23 under eslint.
+
 ## [0.2.1] - 2026-12-18
 
 ### Security
