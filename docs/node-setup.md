@@ -1,8 +1,7 @@
 # Node / Docker runbook
 
-The Node container is the **fallback** target. It is a plain OCI image: nothing here
-is Railway-specific except `railway.json`. Railway, Fly.io, and any Docker host all
-run the same `Dockerfile`.
+The Node container is the **fallback** target. It is a plain OCI image: Railway,
+Fly.io, and any Docker host all run the same `Dockerfile`.
 
 Before you start, read [the durability contract](#durability-at-most-once), it is
 the one property that differs from the Workers target, and it is not fixable by
@@ -50,41 +49,59 @@ has the full table):
 
 ## Railway
 
-Deploy from the repository; `railway.json` is config-as-code and overrides the
-dashboard, *"Configuration defined in code will always override values from the
-dashboard"*.
+Deploy from the repository; Railway builds the `Dockerfile`. Then set these on the
+service in the dashboard. Nothing in the repository sets them for you:
 
-```json
-"drainingSeconds": 30,
-"overlapSeconds": 0,
-"numReplicas": 1,
-"sleepApplication": false
-```
+| Setting | Where | Value |
+|---|---|---|
+| Builder | **Settings** | Dockerfile (`DOCKERFILE`), path `Dockerfile` |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | **Variables** | `30` |
+| `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS` | **Variables** | `0` (the default; set it anyway so it is visible) |
+| Healthcheck path | **Settings** | `/healthz` |
+| Healthcheck timeout | **Settings** | `30` seconds |
+| Replicas | **Settings** | `1` |
+| Restart policy | **Settings** | On failure, max `10` retries |
+| Serverless | **Settings** | Off (the default) |
 
-- **`drainingSeconds: 30`.** Railway's default grace period is zero: *"By default, it
+The two variables are Railway's documented controls for a redeploy
+(<https://docs.railway.com/reference/variables>). Railway reads them, and so does the
+service: at boot it logs `warn drain_budget_exceeded` if
+`RAILWAY_DEPLOYMENT_DRAINING_SECONDS` is too short for `SHUTDOWN_DRAIN_MS`, and
+`warn drain_budget_unverified` if it is not set.
+
+> **Upgrading from 0.2.1 or earlier?** Those releases shipped a `railway.json` that set
+> all of this. Railway's cutoff for that file was 2027-01-01
+> (<https://docs.railway.com/config-as-code>), and it is no longer in the repository.
+> Copy every setting from the table above into the dashboard **before** your next
+> deploy, including the Dockerfile builder and path. Without the variables the drain
+> falls back to Railway's default of 0 seconds and every redeploy loses the messages
+> still waiting to be posted. The service still starts, so nothing looks broken.
+
+- **Draining: 30 seconds.** Railway's default grace period is zero: *"By default, it
   is given 0 seconds to gracefully shutdown before being forcefully stopped with a
   SIGKILL"* (<https://docs.railway.com/reference/deployments>). At the default,
   SIGTERM and SIGKILL are effectively simultaneous and the in-process queue is lost on
-  **every redeploy**. The budget rule is `SHUTDOWN_DRAIN_MS + 5000 <= drainingSeconds
-  * 1000`: with the shipped defaults, 20,000 + 5,000 ≤ 30,000.
-- **`overlapSeconds: 0`.** Any overlap runs two processes at once while the old one
+  **every redeploy**. The budget rule is `SHUTDOWN_DRAIN_MS + 5000 <=
+  RAILWAY_DEPLOYMENT_DRAINING_SECONDS * 1000`: with the shipped defaults,
+  20,000 + 5,000 ≤ 30,000.
+- **Overlap: 0.** Any overlap runs two processes at once while the old one
   drains its queue: two pacers post to the same room, the two pushes' lines interleave,
   and a redelivery reaching the new process's empty dedup map posts again. With no
   overlap, a delivery that arrives during the short switchover gets a connection error,
   which GitHub records as a failed delivery you can redeliver.
-- **`numReplicas: 1` is a correctness requirement, not a cost setting.** Dedup, strict
+- **One replica is a correctness requirement, not a cost setting.** Dedup, strict
   per-push ordering, and the Basecamp pacer are all per-process state; there is no
   shared store, by design. Two replicas give you duplicate and out-of-order messages,
   and 2× the intended request rate into Basecamp's chat-integrations bucket. The
   symptom looks exactly like a GitHub redelivery bug and gets misdiagnosed for days.
   The service logs `warn replica_index_nonzero` at boot if the platform exposes a
   non-zero replica index.
-- **`healthcheckPath: /healthz`** is a deploy gate only: *"Railway will query the
+- **The `/healthz` health check** is a deploy gate only: *"Railway will query the
   endpoint until it receives an HTTP `200` response"*, and *"Railway does not monitor
   the healthcheck endpoint after the deployment has gone live"*
   (<https://docs.railway.com/deployments/healthchecks>). Do not host-gate or auth-gate
   it: Railway probes with the hostname `healthcheck.railway.app`.
-- **`restartPolicyType: ON_FAILURE`** restarts on a non-zero exit. It does not detect a
+- **Restart on failure** restarts on a non-zero exit. It does not detect a
   hung-but-alive process.
 
 ### Leave Serverless disabled
@@ -100,7 +117,7 @@ redeliver failed deliveries. So a 502 on wake is not a slow request, it is a sil
 lost push, recoverable only by a human clicking Redeliver inside the 3-day window.
 Sleep is triggered by five minutes of **outbound** silence (sampled, so 5-10 minutes
 in practice), which a mostly-idle relay will hit easily, and enabling it applies
-across all replicas. Keep `sleepApplication: false`.
+across all replicas. Keep it off.
 
 Set secrets as Railway variables, never in the image.
 
@@ -115,7 +132,7 @@ The same image works unchanged. In `fly.toml`:
   kill_timeout = 30
 ```
 
-Run **exactly one machine**, the `numReplicas: 1` reasoning above applies identically.
+Run **exactly one machine**, the one-replica reasoning above applies identically.
 Set secrets with `fly secrets set`.
 
 ## Any Docker host
@@ -124,7 +141,7 @@ In production, pin a digest (`ghcr.io/akmofficial/commit-relay@sha256:<digest>`)
 rather than a tag, and check the image's signed provenance:
 
 ```bash
-gh attestation verify oci://ghcr.io/akmofficial/commit-relay:0.1.0 --repo AKMofficial/commit-relay
+gh attestation verify oci://ghcr.io/akmofficial/commit-relay:0.2 --repo AKMofficial/commit-relay
 ```
 
 ```bash
@@ -142,7 +159,7 @@ docker run -d --name commit-relay \
   -e BASECAMP_BUCKET_ID=2345678 \
   -e BASECAMP_CHAT_ID=7654321 \
   -e GITHUB_TOKEN=<your-fine-grained-pat> \
-  ghcr.io/akmofficial/commit-relay:0.1
+  ghcr.io/akmofficial/commit-relay:0.2
 ```
 
 `--read-only` plus root-owned application files means a compromised process cannot
@@ -203,7 +220,8 @@ compose file sets `stop_grace_period: 30s` for the same reason.
 ## Durability: at-most-once
 
 Between the `202` and the Basecamp `201` the only copy of the work is process memory.
-A normal deploy is covered by the SIGTERM drain, provided `drainingSeconds` is set. An
+A normal deploy is covered by the SIGTERM drain, provided the platform's grace period
+(on Railway, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`) exceeds `SHUTDOWN_DRAIN_MS`. An
 OOM kill, a segfault, or a platform-level kill loses those messages permanently:
 GitHub does not auto-retry, and manual Redeliver only works for 3 days. **SIGKILL, an
 OOM kill, and a host failure send no SIGTERM at all**, so the contract is at-most-once
@@ -217,7 +235,7 @@ Node path as durable. The full statement:
 ## Memory
 
 Steady-state RSS **budget**: **55-70 MB**, ~90 MB peak, under
-`--max-old-space-size=128 --max-semi-space-size=4`. This is the section 12.1 budget,
+`--max-old-space-size=128 --max-semi-space-size=4`. This is the design budget,
 **not a measurement**: no `docker stats` figure has been recorded yet. Run
 `./scripts/smoke.sh`, which prints one `docker stats` reading, and replace this
 figure with the observed value.

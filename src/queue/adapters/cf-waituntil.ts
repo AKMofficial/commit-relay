@@ -1,9 +1,9 @@
-/** [W] The degraded tier, chosen when no queue is bound (13.1 row 14): 30 shared
+/** [W] The degraded tier, chosen when no queue is bound: 30 shared
  *  seconds, no retries, no dead-letter queue - which beats refusing to deploy. */
 
 import type { Deps } from '../../runtime/deps.ts';
 import type { RelayJob } from '../../core/types.ts';
-import { recordDeferredDrop } from '../../relay/drop.ts';
+import { recordDeferredDrop, recordDrop } from '../../relay/drop.ts';
 import { isDeferred, type PostOutcome } from '../../relay/poster.ts';
 import type { AsyncTier } from '../types.ts';
 
@@ -50,7 +50,8 @@ export class WaitUntilTier implements AsyncTier {
           }
         })
         .catch((error: unknown) => {
-          this.deps.log('error', 'consumer_exception', {
+          // No queue to retry it: the message is lost, so /healthz must see it.
+          recordDrop(this.deps, 'consumer_exception', {
             repo: job.repoFullName,
             deliveryId: job.deliveryId,
             error: String(error),
@@ -61,7 +62,7 @@ export class WaitUntilTier implements AsyncTier {
   }
 
   /** No queue to hand the message back to and no re-head, so a deferred job is
-   *  dropped loudly rather than abandoned without a trace (13.1 row 27). */
+   *  dropped loudly rather than abandoned without a trace. */
   private dropDeferred(job: RelayJob, retryAfterS: number, resumeAtSeq: number, lastStatus: number): void {
     recordDeferredDrop(this.deps, job, resumeAtSeq, lastStatus, { tier: 'waitUntil', retryAfterS });
   }

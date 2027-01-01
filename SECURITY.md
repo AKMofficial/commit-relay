@@ -31,7 +31,7 @@ problem, with every token and secret removed.
 
 ## Threat model summary
 
-The full reasoning lives in the design document; this is what the service actually
+The design decisions behind it are in [docs/DESIGN.md](docs/DESIGN.md); this is what the service actually
 defends against and how.
 
 | Threat | Mitigation |

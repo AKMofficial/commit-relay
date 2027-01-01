@@ -50,7 +50,7 @@ docker run -d --name commit-relay -p 3000:3000 --restart unless-stopped \
   -e BASECAMP_LINES_URL="<your chatbot URL>" \
   -e GITHUB_WEBHOOK_SECRET="<your secret>" \
   -e GITHUB_TOKEN="<your token, or leave this line out>" \
-  ghcr.io/akmofficial/commit-relay:0.1
+  ghcr.io/akmofficial/commit-relay:0.2
 ```
 
 Railway, Fly.io and safer Docker settings are in [Node and Docker](docs/node-setup.md).
@@ -97,7 +97,8 @@ Good to know:
 - **Commits from one push arrive in order.** Two pushes at the same moment can mix.
 - **You may see a commit twice** after a squash or rebase merge, because GitHub gives those commits new IDs.
 - **GitHub doesn't retry by itself.** If a delivery fails, open **Recent Deliveries** and click **Redeliver**. That button works for 3 days.
-- **`/healthz` shows if something is wrong**: `200` all good, `500` a setting is missing or invalid, `503` Basecamp is rejecting posts (for example, the chatbot was deleted).
+- **`/healthz` shows if something is wrong**: `200` all good, `500` a setting is missing or invalid, `503` Basecamp is rejecting posts (for example, the chatbot was deleted) or a message was dropped in the last few minutes.
+- **Nothing tells you by itself when the room goes quiet.** Point any free uptime monitor at `https://<your-url>/healthz` so you get an email when it stops answering `200`. On Cloudflare, also add a Workers Logs alert on `basecamp_terminal`: each Worker instance keeps its own health state, so the monitor can miss it ([why](docs/cloudflare-setup.md)).
 
 ## When something goes wrong
 
@@ -137,6 +138,7 @@ More problems and fixes: [troubleshooting](docs/troubleshooting.md).
 - [Node and Docker](docs/node-setup.md): run it as a container
 - [Configuration](docs/configuration.md): every setting, multiple rooms, branch patterns
 - [Troubleshooting](docs/troubleshooting.md): problems and fixes
+- [Design decisions](docs/DESIGN.md): why it works the way it does, before you change it
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [License: MIT](LICENSE)
 

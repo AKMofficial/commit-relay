@@ -5,7 +5,7 @@ review: each is a grep over `src/**` in `tests/invariants.test.ts`, which runs i
 projects. A change that breaks one fails the build.
 
 The sources are read with Vite's `?raw` glob rather than `node:fs`, because `workerd` has no
-filesystem and the same file has to run under the Workers pool (section 15.3).
+filesystem and the same file has to run under the Workers pool.
 
 ---
 
@@ -54,7 +54,7 @@ in `Html`, or a named local whose safety is documented in the test beside it. An
 it is an allow-list, not a blocklist of dangerous shapes, so a new unescaped value is a failure by
 default rather than an oversight.
 
-Literals with no tag in them are exempt on purpose: section 8.2 truncates the **source** before
+Literals with no tag in them are exempt on purpose: rendering truncates the **source** before
 escaping, so `src/render/truncate.ts` legitimately handles raw text the caller escapes afterwards.
 
 Escaping says nothing about URL schemes, so a second check requires every `href="${…}"` to
