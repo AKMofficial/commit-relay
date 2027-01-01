@@ -5,7 +5,7 @@
  *  routing types below name the interface rather than the implementation. */
 export type GlobMatcher = (subject: string) => boolean;
 
-/** From `GET /repos/{owner}/{repo}/commits/{sha}` (9.5); `parentsCount` is what
+/** From `GET /repos/{owner}/{repo}/commits/{sha}`; `parentsCount` is what
  *  identifies a merge commit. */
 export interface CommitStats {
   additions: number;
@@ -44,7 +44,7 @@ export interface PullRequestEvent {
   reviewId?: number;
 }
 
-/** The 24 consumed paths and nothing else, sanitized and truncated at ingest (9.4). */
+/** The 24 consumed paths and nothing else, sanitized and truncated at ingest. */
 export interface PushEvent {
   ref: string;
   before: string;
@@ -60,7 +60,7 @@ export interface PushEvent {
   senderLogin: string;
   senderType: string;
   commits: NormalizedCommit[];
-  /** The UNION of `added + removed + modified` across the push (8.4): summing
+  /** The UNION of `added + removed + modified` across the push: summing
    *  per-commit `fileCount` would double-count a file touched by two commits.
    *  Null when the union hit `CHANGED_PATHS_CAP`, so the Files row reads N/A. */
   changedPathCount: number | null;
@@ -77,7 +77,7 @@ export interface NormalizedCommit {
   authorUsername: string | null;
   fileCount: number;
   /** A message-shape hint only: the authoritative `parents.length > 1` check
-   *  runs after enrichment (9.8). */
+   *  runs after enrichment. */
   mergeCandidate?: boolean;
 }
 
@@ -124,7 +124,7 @@ export interface JobBase {
   deferrals?: number;
 }
 
-/** Exactly one per push (4.4). `commits` is already sanitized and truncated, so
+/** Exactly one per push. `commits` is already sanitized and truncated, so
  *  a queued job can never retain a multi-megabyte string. */
 export interface PushJob extends JobBase {
   type: 'push';
@@ -136,7 +136,7 @@ export interface PushJob extends JobBase {
   created: boolean;
   commits: NormalizedCommit[];
   /** Ingest-time union of changed paths across commits; kept on per-commit jobs so a
-   *  queue-oversize collapse can still fill the Files row (8.4). */
+   *  queue-oversize collapse can still fill the Files row. */
   changedPathCount?: number | null;
   /** `fileCount` is the ingest-time union of the changed paths across commits:
    *  the rollup fetches nothing, and summing per-commit counts would double-count. */
@@ -195,7 +195,7 @@ export type RelayJob = PushJob | PullRequestJob;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** What crosses the Cloudflare Queue: a job minus everything resolved from
- *  config. The consumer rebuilds `target` and `options` from its own config (11.1). */
+ *  config. The consumer rebuilds `target` and `options` from its own config. */
 export type QueuedJob = DistributiveOmit<RelayJob, 'target' | 'options'>;
 
 export function toQueuedJob(job: RelayJob): QueuedJob {
@@ -223,7 +223,7 @@ export function headSubject(commits: readonly NormalizedCommit[]): string | null
   return `${chars.slice(0, HEAD_SUBJECT_MAX_CODE_POINTS - 1).join('').trimEnd()}…`;
 }
 
-/** Distinct `author.username ?? author.name`, in first-seen order (8.4). */
+/** Distinct `author.username ?? author.name`, in first-seen order. */
 export function rollupAuthors(commits: readonly NormalizedCommit[]): string[] {
   const seen = new Set<string>();
   for (const commit of commits) seen.add(commit.authorUsername ?? commit.authorName);
@@ -246,7 +246,7 @@ export interface RelayResult {
   dropped: number;
 }
 
-/** The closed vocabulary of 7.6: a skip that fits none of these is a missing
+/** The closed vocabulary of skip reasons: a skip that fits none of these is a missing
  *  code, not free text. Only the two malformed-ref codes carry the `skip_` prefix. */
 export const SKIP_REASONS = [
   'repo_not_allowed',
@@ -269,7 +269,7 @@ export const SKIP_REASONS = [
 
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
-/** Lives here rather than in src/config (7.5) so the compiler that produces it
+/** Lives here rather than in src/config so the compiler that produces it
  *  and the filter that consumes it depend on the domain, not on each other. */
 export interface RouteMatch {
   target: ResolvedTarget;
@@ -278,7 +278,7 @@ export interface RouteMatch {
   tags: string[];
   /** Null for the fallthrough route. */
   matchedRoute: string | null;
-  /** Names the variable whose secret verifies this route's deliveries (7.5). */
+  /** Names the variable whose secret verifies this route's deliveries. */
   webhookSecretEnv?: string;
   branchMatcher: GlobMatcher;
   tagMatcher: GlobMatcher;

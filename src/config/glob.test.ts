@@ -7,7 +7,7 @@ import {
   compileGlobs,
 } from './glob.ts';
 
-/** The table of 15.2 (2927-2938), row for row. */
+/** The glob matching table, row for row. */
 const TABLE: ReadonlyArray<[string, string, boolean, boolean]> = [
   ['main', 'main', true, false],
   ['main', 'Main', false, false],

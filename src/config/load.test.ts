@@ -547,7 +547,7 @@ describe('getConfig', () => {
 });
 
 describe('the config_loaded summary', () => {
-  it('redacts the chatbot key and carries the 7.2 fields', () => {
+  it('redacts the chatbot key and carries the documented fields', () => {
     const summary = pass(base({ GITHUB_TOKEN: 'ghp_token' })).summary;
     expect(summary).toMatchObject({
       routes: 0,

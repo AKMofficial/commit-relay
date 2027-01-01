@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from './worker.ts';
 import type { PushJob, QueuedJob } from './core/types.ts';
 import { toQueuedJob } from './core/types.ts';
-import { createEnv } from '../tests/harness.ts';
+import { createEnv, urlOf } from '../tests/harness.ts';
 import { commit, job as makeJob, asQueuedPush } from '../tests/push-job.ts';
 
 /** Deferred pushes are re-enqueued with resumeAtSeq rather than redelivered from seq 0. */
@@ -55,7 +55,7 @@ describe('the subrequest budget', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Parameters<typeof fetch>[0]) => {
-        const url = String(input);
+        const url = urlOf(input);
         if (url.includes('/lines.json')) return new Response('{}', { status: 201 });
         return new Response('{}', { status: 200 });
       }),
@@ -104,7 +104,7 @@ describe('the queue handler on a partial deferral', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Parameters<typeof fetch>[0]) => {
-        const url = String(input);
+        const url = urlOf(input);
         if (!url.includes('/lines.json')) {
           return new Response('{}', { status: 200 });
         }
@@ -143,7 +143,7 @@ describe('the queue handler on a partial deferral', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Parameters<typeof fetch>[0]) => {
-        const url = String(input);
+        const url = urlOf(input);
         if (url.includes('/lines.json')) {
           return new Response('', { status: 429, headers: { 'retry-after': '100000' } });
         }
@@ -166,7 +166,7 @@ describe('the queue handler on a partial deferral', () => {
 
     const envNoQueue = { ...ENV, RATELIMIT_WAIT_BUDGET_MS: '0', BASECAMP_MAX_SLEEP_MS: '86400000', COMMITS: undefined };
     const { batch: b2, message: m2 } = batch(makeJob({ deliveryId: 'retry-clamp', commits: [commit('b')] }));
-    await worker.queue(b2 as QueueBatch, envNoQueue as unknown as QueueEnv);
+    await worker.queue(b2 as QueueBatch, envNoQueue);
     expect(m2.retries[0]?.delaySeconds).toBe(43_200);
   });
 });

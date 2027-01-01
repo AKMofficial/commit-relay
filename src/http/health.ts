@@ -23,9 +23,9 @@ export interface HealthDeps {
   metrics?: MetricsStore;
   target?: Target;
   /** Node lifecycle: false before boot completes and from SIGTERM on, so a
-   *  draining instance never tells a green lie (14.4). Workers leaves it unset. */
+   *  draining instance never tells a green lie. Workers leaves it unset. */
   isServing?: () => boolean;
-  /** Node only; Workers has no resident process to measure (14.5). */
+  /** Node only; Workers has no resident process to measure. */
   rss?: () => number | null;
   now?: () => number;
   startedAt?: number;
@@ -48,7 +48,7 @@ function unhealthy(reason?: string): HealthResponse {
 }
 
 /**
- * GET /healthz (14.4). `missing` names every invalid key at once, never values,
+ * GET /healthz. `missing` names every invalid key at once, never values,
  * because validation cannot run at module load on Workers; `tryGetConfig` is
  * memoized on the source so Node reuses boot's result and its CONFIG_FILE reader.
  */
@@ -68,7 +68,7 @@ export function healthz(
     if (metrics.recentDrops(result.config.DROP_ALERT_WINDOW_MS, now)) return unhealthy('recent_drops');
   }
 
-  // The pre-boot and SIGTERM rows of the 14.4 table are a bare 503: `reason` has
+  // Before boot completes and after SIGTERM the answer is a bare 503: `reason` has
   // exactly two defined values and neither of them describes this window.
   if (deps.isServing !== undefined && !deps.isServing()) return unhealthy();
 
@@ -83,7 +83,7 @@ export interface DetailResponse {
 }
 
 const NOT_FOUND: DetailResponse = { code: 404, body: { status: 'not_found' } };
-/** One generic word: a 401 never says why (11.4). */
+/** One generic word: a 401 never says why. */
 const UNAUTHORIZED: DetailResponse = { code: 401, body: { status: 'unauthorized' } };
 
 const PRINTABLE_ASCII = /^[\x20-\x7e]+$/;
@@ -93,7 +93,7 @@ async function digest(value: string): Promise<Uint8Array> {
 }
 
 /** Both arguments are SHA-256 digests, so the lengths are equal by construction
- *  and no input can make this throw or leak a length (11.1 "500 oracle"). */
+ *  and no input can make this throw or leak a length, so it is no oracle for the token. */
 function equalDigests(a: Uint8Array, b: Uint8Array): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < a.length; i += 1) diff |= (a[i] as number) ^ (b[i] as number);
@@ -128,9 +128,9 @@ function gauges(snapshot: Record<MetricName, number>): Record<string, unknown> {
 }
 
 /**
- * GET /health/detail (14.5). 404 unless HEALTH_TOKEN is set, so an unconfigured
+ * GET /health/detail. 404 unless HEALTH_TOKEN is set, so an unconfigured
  * deploy does not advertise the route; shape checks and the fixed-length digest
- * compare all return the same 401, so this is never a 401-versus-500 oracle (11.1).
+ * compare all return the same 401, so this is never a 401-versus-500 oracle.
  */
 export async function healthDetail(
   request: Request,
@@ -139,7 +139,7 @@ export async function healthDetail(
   deps: HealthDeps = registered,
 ): Promise<DetailResponse> {
   const result = tryGetConfig(source, options);
-  // 14.5 conditions the 404 solely on HEALTH_TOKEN being unset: an operator needs
+  // The 404 depends only on HEALTH_TOKEN being unset: an operator needs
   // the gauges most when an unrelated key fails, so read the token from source.
   const raw = result.ok ? result.config.HEALTH_TOKEN : readValue(source, 'HEALTH_TOKEN');
   if (raw === undefined) return NOT_FOUND;

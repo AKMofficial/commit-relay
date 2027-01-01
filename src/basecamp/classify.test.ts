@@ -50,7 +50,7 @@ const EXPECTED: Record<string, {
   504: { retry: true, delayMs: null, fatal: false, countsAgainstBudget: 'error', level: 'warn' },
 };
 
-describe('classify: one test per row of the 10.2 table', () => {
+describe('classify: one test per row of the status table', () => {
   it('the table has a test for every one of its own keys, and no more', () => {
     expect(Object.keys(STATUS_TABLE).sort()).toEqual(Object.keys(EXPECTED).sort());
   });

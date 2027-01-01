@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import wranglerConfig from '../wrangler.jsonc?raw';
 
-/** The six enforced source rules of 15.1, as greps. Sources come through Vite's
- *  `?raw` glob, not `fs`, so both pools run it; `workerd` has no fs (15.3). */
+/** The six enforced source rules of docs/INVARIANTS.md, as greps. Sources come through Vite's
+ *  `?raw` glob, not `fs`, so both pools run it; `workerd` has no fs. */
 
 const RAW = import.meta.glob('/src/**/*.ts', {
   query: '?raw',
@@ -156,7 +156,7 @@ it('reads the whole of src/ through the ?raw glob under both pools', () => {
 
 describe('1. no equality comparison on a credential', () => {
   /** A presence check leaks nothing: the comparison is against a literal, not
-   *  against a second value, so it cannot bail out on a matching prefix (11.1). */
+   *  against a second value, so it cannot bail out on a matching prefix. */
   const PRESENCE = new Set(['undefined', 'null', "''", '""', '0']);
   const SENSITIVE = /(token|secret|hash|digest|signature)/i;
   const COMPARISON = /([A-Za-z0-9_$.[\]]+)\s*([!=]==)\s*([A-Za-z0-9_$.[\]]+)/g;
@@ -212,7 +212,7 @@ describe('2. the Basecamp endpoint reaches no log, error or health response', ()
     const client = source('/src/basecamp/client.ts');
     // Log calls only: the `url: string` of an interface declares a type.
     for (const call of client.withoutComments.matchAll(/deps\.log\([\s\S]*?\);/g)) {
-      for (const match of (call[0] as string).matchAll(/\burl:\s*([A-Za-z0-9_$.]+)/g)) {
+      for (const match of (call[0]).matchAll(/\burl:\s*([A-Za-z0-9_$.]+)/g)) {
         expect(match[1]).toBe('redactedUrl');
       }
     }
@@ -221,7 +221,7 @@ describe('2. the Basecamp endpoint reaches no log, error or health response', ()
 
 describe('3. every value interpolated into HTML is escaped', () => {
   /** The allow-list, with the reason each entry is safe. Anything else is a
-   *  failure: the check is not a blocklist of dangerous shapes (8.2, 11.1). */
+   *  failure: the check is not a blocklist of dangerous shapes. */
   const ESCAPING_CALL = /^(escapeHtml|plain)\(/;
   /** `S.x` is a compile-time constant from src/render/strings.ts. */
   const STRING_TABLE = /^S\.[A-Za-z]+$/;
@@ -240,7 +240,7 @@ describe('3. every value interpolated into HTML is escaped', () => {
     ['r.fileCount', 'a number counted from the payload'],
   ]);
 
-  /** Only the literals that build markup: 8.2 orders truncation BEFORE escaping,
+  /** Only the literals that build markup: rendering truncates BEFORE escaping,
    *  so a literal with no tag in it is source text the caller escapes later. */
   const htmlTemplates = (file: Source): Template[] =>
     file.templates.filter((template) => template.literal.includes('<'));

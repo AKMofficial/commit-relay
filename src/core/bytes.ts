@@ -15,7 +15,7 @@ export async function readCapped(
   body: ReadableStream<Uint8Array> | null,
   maxBytes: number,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (body === null) return new Uint8Array(0) as Uint8Array<ArrayBuffer>;
+  if (body === null) return new Uint8Array(0);
 
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
@@ -42,10 +42,10 @@ export async function readCapped(
     out.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return out as Uint8Array<ArrayBuffer>;
+  return out;
 }
 
-/** The ceiling every glob subject and every ref name is checked against (7.6).
+/** The ceiling every glob subject and every ref name is checked against.
  *  Lives beside byteLength so the ref classifier does not have to reach into
  *  src/config/ for a byte bound. */
 export const MAX_SUBJECT_BYTES = 512;

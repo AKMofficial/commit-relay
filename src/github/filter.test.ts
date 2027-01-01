@@ -122,7 +122,7 @@ describe('the closed reason vocabulary', () => {
   });
 });
 
-describe('the fixture catalogue (17.4)', () => {
+describe('the fixture catalogue', () => {
   it('push.branch-create.json posts its four new commits one by one', () => {
     const { decision } = decide(branchCreateRaw);
     expect(decision).toMatchObject({ kind: 'commits' });
@@ -185,7 +185,7 @@ describe('the fixture catalogue (17.4)', () => {
     const { decision } = decide(mergeRaw);
     expect(decision.kind).toBe('commits');
     if (decision.kind !== 'commits') return;
-    // 9.8: merge commits are flagged at ingest, never dropped.
+    // Merge commits are flagged at ingest, never dropped.
     expect(decision.commits).toHaveLength(3);
     const merge = decision.commits.find((c) => c.message.startsWith('Merge pull request'));
     expect(merge).toBeDefined();
@@ -370,7 +370,7 @@ describe('the gate ladder', () => {
     collectPr(decidePr(prDraftRaw));
     collectPr(decidePr(prOpenedRaw, { BRANCHES: 'release/*' }));
 
-    // 9.8: `merge_commit` is the one skip code no ingest decision can emit.
+    // `merge_commit` is the one skip code no ingest decision can emit.
     expect([...reached].sort()).toEqual(
       SKIP_REASONS.filter((r) => r !== 'merge_commit')
         .slice()

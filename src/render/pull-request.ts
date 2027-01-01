@@ -83,6 +83,6 @@ export function buildPullRequestTable(v: PullRequestView, lim: RenderLimits): st
   if (fitsContent(bare, lim.contentMaxBytes)) return bare;
 
   // No third level: the commit ladder clips the subject before framing it, but
-  // here only the frame is left, and clipping it would post unclosed tags (8.5).
+  // here only the frame is left, and clipping it would post unclosed tags.
   throw new ContentUnrenderableError(contentBytes(bare), lim.contentMaxBytes);
 }

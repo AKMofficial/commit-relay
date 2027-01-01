@@ -1,4 +1,4 @@
-/** Sanitizing and truncation happen here, at ingest (9.4), so no downstream stage
+/** Sanitizing and truncation happen here, at ingest, so no downstream stage
  *  ever holds an untruncated string. */
 
 import type { LogFn } from '../obs/log.ts';
@@ -21,7 +21,7 @@ export { COMMITS_ARRAY_CAP } from './payload-schema.ts';
 
 export interface ParseLimits {
   commitBodyMaxChars: number;
-  /** Makes a post-verification warning traceable to its delivery (14.1). */
+  /** Makes a post-verification warning traceable to its delivery. */
   deliveryId?: string;
 }
 

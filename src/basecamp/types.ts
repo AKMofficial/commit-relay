@@ -1,4 +1,4 @@
-/** The exact shapes `postLine()` consumes (10.8). */
+/** The exact shapes `postLine()` consumes. */
 
 /** Everything needed to build one chatbot lines URL. The key is a bearer
  *  credential sitting in a URL path, so this object never reaches a log line

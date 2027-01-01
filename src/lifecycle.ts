@@ -3,7 +3,7 @@ export type LifecycleState = 'starting' | 'ready' | 'draining' | 'closed';
 export interface Lifecycle {
   state(): LifecycleState;
   /** `/healthz` answers 503 in every state but `ready`, so a booting or draining
-   *  instance never tells a green lie (14.4, 16.2.3 step 1). */
+   *  instance never tells a green lie. */
   isServing(): boolean;
   ready(): void;
   /** Returns false when a drain is already under way, which is how a second

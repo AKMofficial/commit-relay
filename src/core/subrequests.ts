@@ -41,5 +41,5 @@ export function budgetedFetch(inner: typeof fetch, budget: SubrequestBudget): ty
   return ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     if (!budget.take()) return Promise.reject(new SubrequestBudgetExceeded(budget.limit));
     return inner(input, init);
-  }) as typeof fetch;
+  });
 }

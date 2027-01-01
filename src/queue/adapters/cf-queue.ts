@@ -17,7 +17,7 @@ export interface SizedJob {
   oversize: boolean;
 }
 
-/** Above the ceiling, collapse to the `cap` rollup of 8.4 - the same degradation
+/** Above the ceiling, collapse to the `cap` rollup - the same degradation
  *  an over-cap push reaches by another route, not a fourth RollupKind. */
 export function capOversizeJob(job: RelayJob, maxBytes = QUEUE_MESSAGE_MAX_BYTES): SizedJob {
   const bytes = byteLength(JSON.stringify(job));

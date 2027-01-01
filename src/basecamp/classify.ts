@@ -1,4 +1,4 @@
-/** The status classification table of 10.2, as data, so a test can enumerate its
+/** The Basecamp status classification table, as data, so a test can enumerate its
  *  own keys and fail on any row that grew no test. */
 
 import type { LogLevel } from '../obs/log.ts';
@@ -29,7 +29,7 @@ export interface Classification {
 
 export const CREATED = 201;
 
-/** Every row of 10.2 that is keyed by a status code. */
+/** Every row of the table that is keyed by a status code. */
 export const STATUS_TABLE: Readonly<Record<number, Classification>> = {
   201: {
     retry: false,
@@ -190,7 +190,7 @@ export function classify(status: number): Classification {
 
 /** A terminal 401, 403 or 404 means the chatbot key was rotated, the bot was removed
  *  from the Campfire, or the ids are wrong. All three are otherwise invisible: the
- *  room simply goes quiet. They flip the config-health flag (rows 24-25, 14.4). */
+ *  room simply goes quiet. They flip the config-health flag. */
 const CONFIG_HEALTH_FLIPPING: ReadonlySet<number> = new Set([401, 403, 404]);
 
 export function flipsConfigHealth(status: number): boolean {

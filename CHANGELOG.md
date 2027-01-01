@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Changed
+
+- Contributors: lint is type-aware (`recommendedTypeChecked`) and fails on any
+  warning, so an unawaited promise no longer passes CI. Source comments now give
+  their reason in words instead of citing an unpublished document.
+
 ### Removed
 
 - `railway.json`. Railway's cutoff for reading it was 2027-01-01. **If you deploy on

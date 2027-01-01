@@ -1,5 +1,5 @@
 // escapeHtml neutralises quote-breaking but says nothing about schemes, so every
-// value entering an href passes through here first (12.1).
+// value entering an href passes through here first.
 
 /**
  * https: only, origin must equal the configured GitHub web origin, and userinfo is

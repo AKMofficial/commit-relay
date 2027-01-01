@@ -25,7 +25,7 @@ export function retryAfterMs(header: string | null, maxMs: number): number | nul
 }
 
 /** Every sleep, from any source, is clamped: an unclamped remote value stalls
- *  every repository and every room on a single-consumer queue (10.2). */
+ *  every repository and every room on a single-consumer queue. */
 export function clampSleep(ms: number, maxMs: number): number {
   const cap = Number.isFinite(maxMs) && maxMs > 0 ? maxMs : 0;
   if (Number.isNaN(ms) || ms <= 0) return 0;
@@ -36,7 +36,7 @@ export function clampSleep(ms: number, maxMs: number): number {
 export const MAX_UNTIL_SKEW_MS = 60_000;
 
 /** `until` is a remote clock; anything unparseable, past, or >60s ahead is
- *  rejected. Not on the v1 path: pacer.ts never reads `until` (10.3). */
+ *  rejected. Not on the v1 path: pacer.ts never reads `until`. */
 export function rejectSkewedUntil(untilIso: string, nowMs: number): number | null {
   const at = Date.parse(untilIso);
   if (!Number.isFinite(at)) return null;

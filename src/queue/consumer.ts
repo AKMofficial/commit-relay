@@ -29,7 +29,7 @@ export async function consumeJob(
   const key = deliveryKey(job.repoFullName, job.deliveryId);
 
   // Outcome-aware, never a naive GUID skip: only a completed delivery is
-  // swallowed, so the operator's manual Redeliver still works (9.8).
+  // swallowed, so the operator's manual Redeliver still works.
   if (dedup !== undefined && job.deliveryId !== '' && dedup.shouldSkipDelivery(key)) {
     deps.log('info', 'delivery_duplicate_skipped', {
       repo: job.repoFullName,

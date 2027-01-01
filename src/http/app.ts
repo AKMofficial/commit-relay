@@ -8,7 +8,7 @@ import { createLogger, NOISE_LOG_WINDOW_MS, throttled } from '../obs/log.ts';
 
 type Preflighted = Extract<PreflightResult, { response: null }>;
 
-/** nodejs_compat is off permanently (4.5, wrangler.jsonc), so the absence of
+/** nodejs_compat is off permanently (see wrangler.jsonc), so the absence of
  *  `process` is exactly the entry that built this module: src/worker.ts. */
 const target = typeof (globalThis as { process?: unknown }).process === 'undefined' ? 'workers' : 'node';
 
@@ -75,22 +75,22 @@ app.get('/health/detail', async (c) => {
 // at module scope on Workers; the handler compares the path itself and 404s.
 app.post(
   '*',
-  // 9.3 gate 1: bodyLimit buffers a chunked body whole before next(), and an
-  // unauthenticated flood must not reach that allocation (11.1).
+  // Gate 1 in webhook.ts: bodyLimit buffers a chunked body whole before next(), and an
+  // unauthenticated flood must not reach that allocation.
   async (c, next) => {
-    const pre = await webhook.preflight(c.req.raw, c.env as EnvSource);
+    const pre = webhook.preflight(c.req.raw, c.env as EnvSource);
     if (pre.response !== null) return pre.response;
     c.set('pre', pre);
     await next();
   },
   // Built per request because MAX_BODY_BYTES is only reachable from a request on
-  // Workers; preflight loaded it, so mount and counter cannot disagree (9.3 gate 3).
+  // Workers; preflight loaded it, so mount and counter cannot disagree.
   (c, next) => {
     const pre = c.get('pre');
     return bodyLimit({
       maxSize: pre.cfg.MAX_BODY_BYTES,
       // bodyLimit rejects before the handler's own counter can run, so gate 3's
-      // log line is emitted here or nowhere (9.3 gate 3, 13.1 row 5).
+      // log line is emitted here or nowhere.
       onError: (errCtx) => {
         pre.log('warn', 'webhook_body_too_large', {
           ip: pre.ip,

@@ -43,7 +43,7 @@ export function createEnv(over: Record<string, unknown> = {}) {
   return {
     // Over the 32-char boot minimum on purpose. GitHub's own vector secret is
     // 26 chars and is used ONLY in src/security/hmac.test.ts, which calls
-    // verifySignature() directly and never boots the app. See 15.2.
+    // verifySignature() directly and never boots the app.
     GITHUB_WEBHOOK_SECRET: 'test-webhook-secret-0000000000000000000000000000',
     BASECAMP_ACCOUNT_ID: '1234567',
     BASECAMP_CHATBOT_KEY: 'test-chatbot-key',
@@ -89,7 +89,7 @@ export const HARNESS_SECRET = createEnv().GITHUB_WEBHOOK_SECRET;
 
 const encoder = new TextEncoder();
 
-/** Fixtures are bytes, never a parsed-then-restringified object (15.5). The
+/** Fixtures are bytes, never a parsed-then-restringified object. The
  *  `?raw` import is what makes the identical loader work under the Workers
  *  pool, which has no filesystem. */
 export const FIXTURES: Record<string, string> = {
@@ -138,7 +138,7 @@ export async function sign(bodyBytes: Uint8Array<ArrayBuffer>, secret: string): 
   const mac = await crypto.subtle.sign(
     'HMAC',
     key,
-    bodyBytes.buffer.slice(bodyBytes.byteOffset, bodyBytes.byteOffset + bodyBytes.byteLength) as ArrayBuffer,
+    bodyBytes.buffer.slice(bodyBytes.byteOffset, bodyBytes.byteOffset + bodyBytes.byteLength),
   );
   const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return `sha256=${hex}`;
@@ -175,7 +175,7 @@ export interface Sleeper {
 }
 
 /** Scaled, never faked: zeroing sleeps would reorder the interval-expressed
- *  guarantees, and `workerd` freezes the clock outside I/O (4.1). */
+ *  guarantees, and `workerd` freezes the clock outside I/O. */
 export function createSleeper(): Sleeper {
   const ms: number[] = [];
   return {
@@ -264,16 +264,21 @@ export interface Router {
   basecamp: BasecampRecorder;
 }
 
+/** The URL a `fetch` call names. `String()` on a Request gives "[object Request]". */
+export function urlOf(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === 'string') return input;
+  return input instanceof URL ? input.href : input.url;
+}
+
 /** The injected `fetch`: every outbound call in the suite goes through here, and
  *  an unrouted URL is an error rather than a silent escape to the network (15). */
 export function createFetchRouter(github: GitHubMock, basecamp: BasecampRecorder): typeof fetch {
   return ((input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
-    const url =
-      typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+    const url = urlOf(input);
     if (basecamp.matches(url)) return basecamp.handle(url, init);
     if (github.matches(url)) return github.handle(url);
     return Promise.reject(new Error(`unrouted fetch: ${url}`));
-  }) as typeof fetch;
+  });
 }
 
 export interface DepsOptions {
@@ -335,7 +340,7 @@ export interface Relay {
 }
 
 /** The whole product wired to the two mocks. The tier mirrors `WaitUntilTier`,
- *  so the 202 is written before any outbound call is made (9.3 gate 10). */
+ *  so the 202 is written before any outbound call is made. */
 export function createRelay(options: RelayOptions = {}): Relay {
   const env = createEnv(options.env);
   const config = configOf(env);
@@ -360,7 +365,7 @@ export function createRelay(options: RelayOptions = {}): Relay {
         enqueued.push(job);
         // The pump starts on the next scheduler turn, never inside `enqueue`,
         // exactly as MemoryFifoTier does, so the 202 is written before any
-        // outbound call is made (9.3 gate 10).
+        // outbound call is made.
         const started = new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() =>
           consumeJob(job, deps, { dedup }),
         );

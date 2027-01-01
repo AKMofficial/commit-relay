@@ -127,7 +127,7 @@ describe('buildPullRequestTable golden output', () => {
 
   it('drops rather than clipping the frame when the budget is brutal', () => {
     // Below the link-only frame there is nothing left to shorten. Clipping the
-    // document would post unclosed tags, which 8.5 forbids, so the builder
+    // document would post unclosed tags, which is never allowed, so the builder
     // throws and the poster records a content_unrenderable drop.
     expect(() => buildPullRequestTable(pr, { ...lim, contentMaxBytes: 64 })).toThrow(
       ContentUnrenderableError,
@@ -135,7 +135,7 @@ describe('buildPullRequestTable golden output', () => {
   });
 });
 
-describe('the injection fixture (12.1)', () => {
+describe('the injection fixture', () => {
   const payload = JSON.parse(injectionRaw) as {
     pull_request: { title: string; head: { ref: string }; user: { login: string } };
   };

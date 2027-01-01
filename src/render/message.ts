@@ -165,7 +165,7 @@ export function buildRollupTable(r: RollupView, lim: RenderLimits): string {
   }
 
   // No further level: clipping the assembled document would leave tags
-  // unclosed, and 8.5 says drop rather than post malformed HTML.
+  // unclosed, and the rule is to drop rather than post malformed HTML.
   if (!fitsContent(html, lim.contentMaxBytes)) {
     throw new ContentUnrenderableError(contentBytes(html), lim.contentMaxBytes);
   }

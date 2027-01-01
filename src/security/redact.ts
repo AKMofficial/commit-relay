@@ -82,7 +82,7 @@ const OUTBOUND_SHAPES: ReadonlyArray<readonly [RegExp, string]> = [
 /** Applied to the assembled Basecamp `content` before it is posted. Tuned for
  *  precision: a false positive here corrupts the message. `redactText` masks any
  *  8+ char word after "token", which would rewrite routine commit subjects.
- *  Registered secrets are still masked by literal match (11.1). */
+ *  Registered secrets are still masked by literal match. */
 export function redactOutbound(s: string): string {
   let out = maskLiterals(s);
   for (const [re, to] of OUTBOUND_SHAPES) out = out.replace(re, to);

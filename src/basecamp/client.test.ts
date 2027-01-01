@@ -6,6 +6,7 @@ import { type RenderLimits } from '../render/table.ts';
 import { redactText } from '../security/redact.ts';
 import type { PostDeps } from './client.ts';
 import type { BasecampTarget, PosterConfig } from './types.ts';
+import { urlOf } from '../../tests/harness.ts';
 
 const KEY = 'super-secret-chatbot-key';
 
@@ -54,7 +55,7 @@ function harness(steps: Step[]): Harness {
 
   const deps: PostDeps = {
     fetch: (input, init) => {
-      urls.push(String(input));
+      urls.push(urlOf(input));
       inits.push(init ?? {});
       const step = steps[Math.min(i, steps.length - 1)];
       i++;
@@ -289,7 +290,7 @@ describe('5xx, network and timeouts', () => {
   });
 
   it('retries a network error, then DEFERS when the error budget cannot cover the backoff', async () => {
-    // A connect error never reached Basecamp, so exhaustion defers like 5xx (row 23).
+    // A connect error never reached Basecamp, so exhaustion defers like 5xx.
     const boom = (): never => {
       throw new TypeError(`fetch failed for ${FULL_URL}`);
     };

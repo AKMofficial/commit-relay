@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Container smoke test (16.2, M12): boot the image, poll /healthz to 200, POST a bad
+# Container smoke test: boot the image, poll /healthz to 200, POST a bad
 # signature and assert 401, then `docker stop -t 30` and assert exit 0 while draining.
 set -euo pipefail
 
 # Actions workflows and a stray .env both map a token into this exact name. Left set,
-# the "no token -> N/A in the Changes row" path is never exercised (12.1, 15.2).
+# the "no token -> N/A in the Changes row" path is never exercised.
 unset GITHUB_TOKEN
 
-# CI builds commit-relay:ci and passes no argument; the local flow in 18.3 builds
+# CI builds commit-relay:ci and passes no argument; the local flow builds
 # commit-relay:dev. With no $1, take whichever tag exists, preferring the CI one.
 if [ "$#" -ge 1 ]; then
   IMAGE="$1"
@@ -92,7 +92,7 @@ status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
 [ "$status" = "401" ] || fail "bad signature returned '${status}', expected 401"
 echo "smoke: bad signature 401"
 
-# Steady-state RSS. 12.1 budgets 55-70 MB steady and ~90 MB peak, asserted here with
+# Steady-state RSS. The design budgets 55-70 MB steady and ~90 MB peak, asserted here with
 # docker stats; sampling right after boot would record the post-boot heap instead.
 echo "smoke: settling before the RSS sample"
 sleep 10
@@ -106,7 +106,7 @@ rss_mb="$(printf '%s' "$rss" | awk '
     else if (v ~ /B$/)   { sub(/B$/, "", v); v = v / 1048576 }
     printf "%.1f", v }')"
 awk -v m="$rss_mb" 'BEGIN { exit !(m > 0 && m <= 90) }' \
-  || fail "RSS ${rss_mb} MiB is outside the 12.1 budget (55-70 MB steady state, ~90 MB ceiling)"
+  || fail "RSS ${rss_mb} MiB is outside the memory budget (55-70 MB steady state, ~90 MB ceiling)"
 echo "smoke: RSS ${rss_mb} MiB is within the ~90 MB ceiling"
 
 echo "smoke: docker stop -t 30"

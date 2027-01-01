@@ -12,7 +12,7 @@ export function recordDrop(
   deps.log('error', event, fields);
   if (windowOpened) {
     // One line per DROP_ALERT_WINDOW_MS window: count is the opening floor; the
-    // per-drop line above remains the per-commit record (7.3).
+    // per-drop line above remains the per-commit record.
     deps.log('error', 'jobs_dropped', { count: deps.metrics.dropsInWindow(now) });
   }
 }

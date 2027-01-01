@@ -1,4 +1,4 @@
-/** The only place a GitHub API URL is built (9.5, 11.1): no concatenation
+/** The only place a GitHub API URL is built: no concatenation
  *  against GITHUB_API_BASE or a route's githubApiBase exists elsewhere. */
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -22,7 +22,7 @@ export function splitFullName(fullName: string): { owner: string; repo: string }
 }
 
 /** Origin and path prefix are re-checked after `new URL()` normalization: without
- *  it a GHES path-prefixed base can be climbed out of, `Authorization` still attached (11.1). */
+ *  it a GHES path-prefixed base can be climbed out of, `Authorization` still attached. */
 export function commitUrl(base: string, owner: string, repo: string, sha: string): string | null {
   if (!isValidSegment(owner) || !isValidSegment(repo) || !isValidSha(sha)) return null;
 

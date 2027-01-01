@@ -112,7 +112,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       # Blocking, unlike Dependabot alerts, which are advisory only.
       - run: pnpm audit --audit-level=high
-      # Two runtime dependencies, both with zero transitive tree (section 5.2).
+      # Two runtime dependencies, both with zero transitive tree.
       - run: pnpm ls --prod --depth Infinity --json | node scripts/check-deps.mjs
 
   placeholders:

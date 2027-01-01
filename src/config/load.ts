@@ -1,5 +1,5 @@
 /** The Node-only CONFIG_FILE reader is injected by the caller, so the same
- *  loader runs on both targets (7.1). */
+ *  loader runs on both targets. */
 
 import type { z } from 'zod';
 import type { LogFn } from '../obs/log.ts';
@@ -86,7 +86,7 @@ function numericIdHint(problem: Problem): string | undefined {
 }
 
 /** A route path names a place inside a document, so it is punctuated as a label;
- *  a bare variable name reads as the subject of its sentence (7.2). */
+ *  a bare variable name reads as the subject of its sentence. */
 function isPathKey(key: string): boolean {
   return key.includes('.') || key.includes('[');
 }
@@ -95,7 +95,7 @@ function toProblems(issues: readonly z.core.$ZodIssue[]): Problem[] {
   return issues.map((issue) => withHint({ key: issueKey(issue), message: issue.message }));
 }
 
-/** The numbered human list of 7.2: every problem at once, never a stack trace,
+/** The numbered human list: every problem at once, never a stack trace,
  *  and never a secret's value. */
 export function formatProblems(problems: readonly Problem[]): string {
   const lines = ['commit-relay: configuration is invalid. Fix these and restart.', ''];
@@ -118,7 +118,7 @@ function reachableSecrets(source: EnvSource, config: Config): string[] {
     config.HEALTH_TOKEN,
   ];
   for (const name of suffixedSecretNames(source)) values.push(readValue(source, name));
-  // chatbotKeyEnv has no enforced prefix (7.3), so suffixedSecretNames cannot
+  // chatbotKeyEnv has no enforced prefix, so suffixedSecretNames cannot
   // find it by name; a route's key would otherwise never reach the redactor.
   for (const route of config.ROUTES?.routes ?? []) {
     values.push(route.target?.chatbotKey);
@@ -137,7 +137,7 @@ function summarize(source: EnvSource, config: Config): Record<string, unknown> {
   const tokens = resolvedTokenNames(source, config);
   return {
     // Length only: enough to catch a dashboard that truncated or re-wrapped the
-    // secret, never a prefix of it (11.2).
+    // secret, never a prefix of it.
     webhookSecret: `set (${config.GITHUB_WEBHOOK_SECRET.length} chars)`,
     routes: config.ROUTES?.routes.length ?? 0,
     fallthrough: config.ROUTES?.fallthrough ?? 'ignore',
@@ -194,7 +194,7 @@ export function loadConfig(source: EnvSource, options: LoadOptions = {}): Config
 
   const parsed = configObject.safeParse(values);
   // The cross-field checks run against a best-effort view rather than only a
-  // fully valid one, so one missing key never hides the next (7.2).
+  // fully valid one, so one missing key never hides the next.
   const view = parsed.success ? parsed.data : lenientConfig(values);
   const crossField = crossFieldIssues(source, view).map(
     (issue): Problem => withHint({ key: issue.path, message: issue.message }),
@@ -227,7 +227,7 @@ export function loadConfig(source: EnvSource, options: LoadOptions = {}): Config
 
 /** Workers cannot validate at module load, because bindings are only reachable
  *  from a request. Keyed on the source object's identity, so one isolate
- *  validates once and every later call returns the identical object (7.2). */
+ *  validates once and every later call returns the identical object. */
 const cache = new WeakMap<object, ConfigResult>();
 
 export function tryGetConfig(source: EnvSource, options: LoadOptions = {}): ConfigResult {
@@ -247,14 +247,14 @@ export class ConfigError extends Error {
   }
 }
 
-/** Seam 2 (4.3). */
+/** Validated config, or a ConfigError that lists every problem at once. */
 export function getConfig(source: EnvSource, options: LoadOptions = {}): Config {
   const result = tryGetConfig(source, options);
   if (!result.ok) throw new ConfigError(result.problems);
   return result.config;
 }
 
-/** 7.2: exactly one info line on success, followed by every load warning. */
+/** Exactly one info line on success, followed by every load warning. */
 export function logConfigLoaded(
   log: LogFn,
   loaded: Extract<ConfigResult, { ok: true }>,
