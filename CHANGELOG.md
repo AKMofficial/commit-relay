@@ -7,46 +7,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
-### Changed
-
-- Contributors: lint is type-aware (`recommendedTypeChecked`) and fails on any
-  warning, so an unawaited promise no longer passes CI. Source comments now give
-  their reason in words instead of citing an unpublished document.
-
-### Removed
-
-- `railway.json`. Railway's cutoff for reading it was 2027-01-01. **If you deploy on
-  Railway, set these in the dashboard before your next deploy**, or the drain falls
-  back to 0 seconds and every redeploy loses queued messages: the variables
-  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30` and `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS=0`,
-  the Dockerfile builder with path `Dockerfile`, the `/healthz` health check with a
-  30 s timeout, restart on failure with 10 retries, one replica and Serverless off (see
-  [Node and Docker](docs/node-setup.md#railway)).
-
-### Fixed
-
-- The Node boot check for the drain window now reads
-  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, the service variable Railway documents.
-  It used to read `RAILWAY_DRAINING_SECONDS`, which Railway never sets, so every
-  Railway boot logged `drain_budget_unverified` even when the window was correct.
-- The Docker quick start in the README and the Node runbook named the `0.1` image,
-  which stopped receiving releases when 0.2.0 came out. They now name the current
-  one, and a test fails when a doc names an image tag that does not match
-  `package.json`.
-- A job that throws while being posted now counts as a dropped message: it logs
-  `consumer_exception` as before, and also `jobs_dropped`, and `/healthz` answers
-  `503 recent_drops`. Before, `/healthz` stayed `200` while the message was lost.
-  Affects Node and Workers without a queue binding; with Cloudflare Queues the
-  message was already retried.
-
-### Documentation
-
-- New [design decisions](docs/DESIGN.md) page: the choices that look like bugs until
-  you know why they were made.
-- The README says how to get told when the room goes quiet: an uptime monitor on
-  `/healthz`, plus a Workers Logs alert on `basecamp_terminal` on Cloudflare.
-- The Railway section of [Node and Docker](docs/node-setup.md#railway) now sets the
-  service up from the dashboard instead of `railway.json`.
+## [0.3.0] - 2027-01-01
 
 ### Security
 
@@ -79,6 +40,47 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Development dependencies only, none of which ship in the image or the Worker:
   ws 8.23.4 under miniflare (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525) and
   minimatch 11.0.23 under eslint.
+
+### Removed
+
+- `railway.json`. Railway's cutoff for reading it was 2027-01-01. **If you deploy on
+  Railway, set these in the dashboard before your next deploy**, or the drain falls
+  back to 0 seconds and every redeploy loses queued messages: the variables
+  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30` and `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS=0`,
+  the Dockerfile builder with path `Dockerfile`, the `/healthz` health check with a
+  30 s timeout, restart on failure with 10 retries, one replica and Serverless off (see
+  [Node and Docker](docs/node-setup.md#railway)).
+
+### Fixed
+
+- The Node boot check for the drain window now reads
+  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, the service variable Railway documents.
+  It used to read `RAILWAY_DRAINING_SECONDS`, which Railway never sets, so every
+  Railway boot logged `drain_budget_unverified` even when the window was correct.
+- The Docker quick start in the README and the Node runbook named the `0.1` image,
+  which stopped receiving releases when 0.2.0 came out. They now name the current
+  one, and a test fails when a doc names an image tag that does not match
+  `package.json`.
+- A job that throws while being posted now counts as a dropped message: it logs
+  `consumer_exception` as before, and also `jobs_dropped`, and `/healthz` answers
+  `503 recent_drops`. Before, `/healthz` stayed `200` while the message was lost.
+  Affects Node and Workers without a queue binding; with Cloudflare Queues the
+  message was already retried.
+
+### Changed
+
+- Contributors: lint is type-aware (`recommendedTypeChecked`) and fails on any
+  warning, so an unawaited promise no longer passes CI. Source comments now give
+  their reason in words instead of citing an unpublished document.
+
+### Documentation
+
+- New [design decisions](docs/DESIGN.md) page: the choices that look like bugs until
+  you know why they were made.
+- The README says how to get told when the room goes quiet: an uptime monitor on
+  `/healthz`, plus a Workers Logs alert on `basecamp_terminal` on Cloudflare.
+- The Railway section of [Node and Docker](docs/node-setup.md#railway) now sets the
+  service up from the dashboard instead of `railway.json`.
 
 ## [0.2.1] - 2026-12-18
 
@@ -256,7 +258,8 @@ What counts as a breaking change, so nobody has to guess:
 | The rendered table's row order or layout | **Minor**: it is output, not API. |
 | A default value changing | **Minor**, and always called out under `Changed`. |
 
-[Unreleased]: https://github.com/AKMofficial/commit-relay/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/AKMofficial/commit-relay/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AKMofficial/commit-relay/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/AKMofficial/commit-relay/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AKMofficial/commit-relay/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/AKMofficial/commit-relay/compare/v0.1.1...v0.1.2

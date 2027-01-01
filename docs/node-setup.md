@@ -146,7 +146,7 @@ In production, pin a digest (`ghcr.io/akmofficial/commit-relay@sha256:<digest>`)
 rather than a tag, and check the image's signed provenance:
 
 ```bash
-gh attestation verify oci://ghcr.io/akmofficial/commit-relay:0.2 --repo AKMofficial/commit-relay
+gh attestation verify oci://ghcr.io/akmofficial/commit-relay:0.3 --repo AKMofficial/commit-relay
 ```
 
 ```bash
@@ -164,7 +164,7 @@ docker run -d --name commit-relay \
   -e BASECAMP_BUCKET_ID=2345678 \
   -e BASECAMP_CHAT_ID=7654321 \
   -e GITHUB_TOKEN=<your-fine-grained-pat> \
-  ghcr.io/akmofficial/commit-relay:0.2
+  ghcr.io/akmofficial/commit-relay:0.3
 ```
 
 `--read-only` plus root-owned application files means a compromised process cannot
