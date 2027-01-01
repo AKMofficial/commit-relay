@@ -5,6 +5,9 @@ import type { PostOutcome } from '../../relay/poster.ts';
 import { MemoryFifoTier, type RunMode } from './memory-fifo.ts';
 import { isQueueFullError } from '../types.ts';
 import { createFakeMetrics } from '../../../tests/fake-metrics.ts';
+import { createEnv } from '../../../tests/harness.ts';
+import { createMetrics } from '../../obs/metrics.ts';
+import { healthz } from '../../http/health.ts';
 import { job as makeJob, commit, asPush } from '../../../tests/push-job.ts';
 import { createSubrequestBudget } from '../../core/subrequests.ts';
 
@@ -148,11 +151,13 @@ describe('MemoryFifoTier', () => {
     expect(isQueueFullError(error) && error.reason).toBe('draining');
   });
 
-  it('drops a job whose run threw, at-most-once, and logs consumer_exception', async () => {
+  it('drops a job whose run threw, at-most-once, and records it as a drop', async () => {
     const lines: Line[] = [];
     const seen: string[] = [];
+    const metrics = createMetrics(300_000);
+    const deps = { ...testDeps(lines), metrics };
     const tier = new MemoryFifoTier({
-      deps: testDeps(lines),
+      deps,
       maxDepth: 10,
       maxBytes: 10_000_000,
       run: (job) => {
@@ -168,7 +173,16 @@ describe('MemoryFifoTier', () => {
 
     expect(seen).toEqual(['one', 'two']);
     expect(report.dropped).toBe(1);
-    expect(lines.some((l) => l.event === 'consumer_exception' && l.level === 'error')).toBe(true);
+    const thrown = lines.filter((l) => l.event === 'consumer_exception');
+    expect(thrown).toHaveLength(1);
+    expect(thrown[0]?.level).toBe('error');
+    expect(thrown[0]?.fields).toMatchObject({ deliveryId: 'one', error: 'Error: boom' });
+    expect(lines.some((l) => l.event === 'jobs_dropped')).toBe(true);
+    expect(metrics.snapshot().droppedTotal).toBe(1);
+    expect(healthz(createEnv(), {}, { metrics, now: deps.now })).toEqual({
+      code: 503,
+      body: { status: 'unhealthy', reason: 'recent_drops' },
+    });
   });
 
   it('re-heads a deferred job at the Retry-After and then posts it', async () => {

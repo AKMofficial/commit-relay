@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HARNESS_SECRET, loadFixture, sign } from './harness.ts';
 
 /** [N] Node-only by file name: this is the one suite the Workers pool cannot
- *  run, since it drives a real child process (15.1). */
+ *  run, since it drives a real child process. */
 
 const SERVER = fileURLToPath(new URL('../src/server.ts', import.meta.url));
 
@@ -66,7 +66,7 @@ async function startBasecamp(delayMs: number | null): Promise<MockBasecamp> {
 interface Relay {
   port: number;
   lines: Array<Record<string, unknown>>;
-  /** Boot refusals are written here, and are the whole failure output (7.2). */
+  /** Boot refusals are written here, and are the whole failure output. */
   stderr: string[];
   child: ChildProcessWithoutNullStreams;
   exited: Promise<number | null>;
@@ -89,7 +89,7 @@ async function startRelay(basecampPort: number, over: Record<string, string>): P
         BASECAMP_CHAT_ID: '7654321',
         BASECAMP_API_BASE: `http://127.0.0.1:${basecampPort}`,
         // The lifecycle is the subject; a GitHub call would be a second network
-        // dependency and the suite is offline (15).
+        // dependency and the suite must run without network access.
         FETCH_LINE_STATS: 'off',
         LOG_LEVEL: 'info',
         ...over,
@@ -122,7 +122,7 @@ async function startRelay(basecampPort: number, over: Record<string, string>): P
 }
 
 /** Never 200 outside `ready`: a refused connection and a 503 are both honest
- *  answers, and which one arrives depends on whether the listener is up (14.4). */
+ *  answers, and which one arrives depends on whether the listener is up. */
 async function healthz(port: number): Promise<number | 'refused'> {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/healthz`);
@@ -142,7 +142,7 @@ async function waitFor(check: () => boolean | Promise<boolean>, budgetMs: number
 }
 
 /** A boot refusal is a fixed, numbered list on stderr, so a failure here names
- *  the variable rather than timing out on a silent child (7.2). */
+ *  the variable rather than timing out on a silent child. */
 async function waitUntilReady(relay: Relay): Promise<void> {
   try {
     await waitFor(async () => (await healthz(relay.port)) === 200, 15_000);
@@ -216,11 +216,11 @@ describe('the Node lifecycle', () => {
     'logs drain_incomplete and still exits 0 when the drain overruns',
     async () => {
       // The mock never answers, so the queue is still holding jobs when
-      // SHUTDOWN_DRAIN_MS expires (16.2.3 step 4).
+      // SHUTDOWN_DRAIN_MS expires.
       basecamp = await startBasecamp(null);
       running = await startRelay(basecamp.port, {
         // The floor for both: the drain deadline may not sit under the post
-        // timeout, or a drain would always kill an in-flight post (7.2).
+        // timeout, or a drain would always kill an in-flight post.
         SHUTDOWN_DRAIN_MS: '1000',
         BASECAMP_TIMEOUT_MS: '1000',
       });
@@ -289,7 +289,7 @@ describe('the Node lifecycle', () => {
       expect(printed).toContain('GITHUB_WEBHOOK_SECRET');
       expect(printed).toContain('BASECAMP_CHAT_ID');
 
-      // Row 32: the refusal is also one NDJSON fatal line (14.2).
+      // The refusal is also one NDJSON fatal line, so log pipelines see it.
       const fatal = relay.lines.find((line) => line['evt'] === 'config_invalid');
       expect(fatal).toBeDefined();
       expect(fatal?.['lvl']).toBe('fatal');
@@ -329,6 +329,35 @@ describe('the Node lifecycle', () => {
     },
     30_000,
   );
+});
+
+describe('the drain budget check at boot', () => {
+  // Railway documents RAILWAY_DEPLOYMENT_DRAINING_SECONDS as the service variable
+  // for the SIGTERM-to-SIGKILL window.
+  async function bootEvents(over: Record<string, string>): Promise<unknown[]> {
+    basecamp = await startBasecamp(200);
+    running = await startRelay(basecamp.port, over);
+    await waitUntilReady(running);
+    return running.lines.map((line) => line['evt']);
+  }
+
+  it('is satisfied by the documented Railway variable at the shipped defaults', async () => {
+    const events = await bootEvents({ RAILWAY_DEPLOYMENT_DRAINING_SECONDS: '30' });
+    expect(events).not.toContain('drain_budget_unverified');
+    expect(events).not.toContain('drain_budget_exceeded');
+  }, 30_000);
+
+  it('warns when the documented Railway variable is under the budget', async () => {
+    // SHUTDOWN_DRAIN_MS 20000 + 5000 margin needs 25 s; 10 s is too short.
+    const events = await bootEvents({ RAILWAY_DEPLOYMENT_DRAINING_SECONDS: '10' });
+    expect(events).toContain('drain_budget_exceeded');
+    expect(events).not.toContain('drain_budget_unverified');
+  }, 30_000);
+
+  it('warns that the budget is unverified when no window is set', async () => {
+    const events = await bootEvents({});
+    expect(events).toContain('drain_budget_unverified');
+  }, 30_000);
 });
 
 describe('a Node boot refusal', () => {

@@ -1,11 +1,11 @@
 /** [N] THE CONTRACT IS AT-MOST-ONCE: nothing here is durable, and a push lost to
- *  process death is never redelivered (13.1 rows 29-30, 16.2.3). Bounded at
- *  ingest by depth and bytes; enqueued jobs are never evicted (11.1). */
+ *  process death is never redelivered. Bounded at
+ *  ingest by depth and bytes; enqueued jobs are never evicted. */
 
 import { byteLength } from '../../core/bytes.ts';
 import type { Deps } from '../../runtime/deps.ts';
 import type { RelayJob } from '../../core/types.ts';
-import { recordDeferredDrop } from '../../relay/drop.ts';
+import { recordDeferredDrop, recordDrop } from '../../relay/drop.ts';
 import { isDeferred, type PostOutcome } from '../../relay/poster.ts';
 import { QueueFullError } from '../types.ts';
 import type { AsyncTier } from '../types.ts';
@@ -23,7 +23,7 @@ export interface MemoryFifoOptions {
   maxBytes: number;
   retryAfterSeconds?: number;
   /** `RATELIMIT_WAIT_BUDGET_MS`: wall time a job may spend deferred on 429s before
-   *  it is dropped (13.1 row 27). */
+   *  it is dropped. */
   rateLimitBudgetMs?: number;
   /** The Node mirror of the queue's `max_retries: 5`. */
   maxAttempts?: number;
@@ -32,7 +32,7 @@ export interface MemoryFifoOptions {
 export interface DrainReport {
   posted: number;
   dropped: number;
-  /** Named so a lost push can be redelivered by hand (13.1 row 30). */
+  /** Named so a lost push can be redelivered by hand. */
   remaining: string[];
   jobs: number;
 }
@@ -112,7 +112,7 @@ export class MemoryFifoTier implements AsyncTier {
   }
 
   /** Finishes the in-flight post, then keeps posting at the normal pace until
-   *  the queue is empty or the deadline expires (16.2.3 step 3). */
+   *  the queue is empty or the deadline expires. */
   async drain(deadlineMs: number): Promise<DrainReport> {
     this.draining = true;
     const postedBefore = this.posted;
@@ -143,7 +143,7 @@ export class MemoryFifoTier implements AsyncTier {
   }
 
   /** The pump starts on the next scheduler turn, never inside `enqueue`, so the
-   *  webhook's 202 is written before any outbound call is made (9.3 gate 10). */
+   *  webhook's 202 is written before any outbound call is made. */
   private kick(): void {
     if (this.running) return;
     this.running = true;
@@ -162,8 +162,9 @@ export class MemoryFifoTier implements AsyncTier {
       try {
         outcome = await this.run(entry.job, this.draining ? 'drain' : 'normal');
       } catch (error) {
-        // At-most-once: a job that threw is not retried.
-        this.deps.log('error', 'consumer_exception', {
+        // At-most-once: a job that threw is not retried. It is still a lost
+        // message, so it counts as a drop and /healthz reports it.
+        recordDrop(this.deps, 'consumer_exception', {
           repo: entry.job.repoFullName,
           deliveryId: entry.job.deliveryId,
           error: String(error),
@@ -180,7 +181,7 @@ export class MemoryFifoTier implements AsyncTier {
         const waitMs = outcome.retryAfterS * 1000;
         entry.attempts += 1;
         // Sum of granted waits, not a clock delta: workerd freezes the clock
-        // outside I/O and the accounting must match on both targets (4.1).
+        // outside I/O and the accounting must match on both targets.
         if (entry.attempts >= this.maxAttempts || entry.waitedMs + waitMs > this.rateLimitBudgetMs) {
           this.dropDeferred(entry, outcome.resumeAtSeq, outcome.status);
           continue;
@@ -201,7 +202,7 @@ export class MemoryFifoTier implements AsyncTier {
   }
 
   /** Dropped, never re-headed forever: an unbounded re-head pins the FIFO and
-   *  every later push is shed with a 503 while nothing says why (13.1 row 27). */
+   *  every later push is shed with a 503 while nothing says why. */
   private dropDeferred(entry: Entry, resumeAtSeq: number, lastStatus: number): void {
     recordDeferredDrop(this.deps, entry.job, resumeAtSeq, lastStatus, {
       attempts: entry.attempts,

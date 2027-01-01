@@ -11,6 +11,9 @@ import type { LogFn } from '../src/obs/log.ts';
 import type { NormalizedCommit, QueuedJob, RelayResult } from '../src/core/types.ts';
 import { HEAD_SUBJECT_MAX_CODE_POINTS, toQueuedJob } from '../src/core/types.ts';
 import { createFakeMetrics } from './fake-metrics.ts';
+import { createEnv } from './harness.ts';
+import { createMetrics } from '../src/obs/metrics.ts';
+import { healthz } from '../src/http/health.ts';
 import { job as makeJob, commit, asPush, asQueuedPush, asQueuedPullRequest, pullRequestJob } from './push-job.ts';
 import { createSubrequestBudget } from '../src/core/subrequests.ts';
 
@@ -223,17 +226,27 @@ describe('WaitUntilTier', () => {
     expect(deps.metrics.snapshot().droppedTotal).toBe(1);
   });
 
-  it('logs consumer_exception instead of letting the rejection escape waitUntil', async () => {
+  it('records consumer_exception as a drop instead of letting the rejection escape waitUntil', async () => {
     const lines: Line[] = [];
     const pending: Array<Promise<unknown>> = [];
+    const metrics = createMetrics(300_000);
+    const deps = { ...depsWith(lines), metrics };
     const tier = new WaitUntilTier(
       { waitUntil: (p) => void pending.push(p) },
       () => Promise.reject(new Error('boom')),
-      depsWith(lines),
+      deps,
     );
     await tier.enqueue(makeJob({}));
     await Promise.all(pending);
-    expect(lines.some((l) => l.event === 'consumer_exception' && l.level === 'error')).toBe(true);
+    const thrown = lines.filter((l) => l.event === 'consumer_exception');
+    expect(thrown).toHaveLength(1);
+    expect(thrown[0]?.level).toBe('error');
+    expect(thrown[0]?.fields).toMatchObject({ deliveryId: 'delivery-1', error: 'Error: boom' });
+    expect(metrics.snapshot().droppedTotal).toBe(1);
+    expect(healthz(createEnv(), {}, { metrics, now: deps.now })).toEqual({
+      code: 503,
+      body: { status: 'unhealthy', reason: 'recent_drops' },
+    });
   });
 
   it('drops with message_dropped when consume exceeds the waitUntil deadline', async () => {

@@ -85,7 +85,11 @@ pnpm ls --prod --depth Infinity --json | node scripts/check-deps.mjs
 
 `pnpm test` also runs `tests/invariants.test.ts`, which greps `src/**` for the six
 rules in [docs/INVARIANTS.md](./docs/INVARIANTS.md), read that file before touching
-credential comparisons, rendering, or outbound hosts.
+credential comparisons, rendering, or outbound hosts. The reasons behind the larger
+design choices are in [docs/DESIGN.md](./docs/DESIGN.md); read it before proposing to
+change one.
+
+Comments say why, in words. Do not cite section numbers of a document readers cannot open.
 
 ## Commits
 
@@ -95,6 +99,19 @@ see the public API surface table in `CHANGELOG.md` for what qualifies.
 
 
 Add an entry to `CHANGELOG.md` under `[Unreleased]` in the same PR.
+
+## Releasing
+
+One release PR, then a tag:
+
+1. Set the new version in `package.json`.
+2. Move the `[Unreleased]` entries in `CHANGELOG.md` under the new version and date.
+3. On a minor or major release, update every
+   `ghcr.io/akmofficial/commit-relay:<version>` in `README.md` and `docs/` (they name
+   `major.minor`, so a patch release needs no edit). `tests/docs-image-tag.node.test.ts`
+   fails until each one matches `package.json`.
+4. After the PR merges, tag the merge commit on `main` as `vX.Y.Z` and push the tag.
+   `release.yml` publishes the image as `X.Y.Z`, `X.Y` and `X`.
 
 ## De-branding rules
 
