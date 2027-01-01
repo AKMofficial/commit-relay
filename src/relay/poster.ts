@@ -12,7 +12,6 @@ import { AUTH_LOG_WINDOW_MS, throttled } from '../obs/log.ts';
 import { buildCommitTable, buildRollupTable } from '../render/message.ts';
 import { ContentUnrenderableError, type RenderLimits } from '../render/table.ts';
 import { buildPullRequestTable } from '../render/pull-request.ts';
-import { redactOutbound } from '../security/redact.ts';
 import { recordDrop } from './drop.ts';
 
 /** A rate limit or retry-budget deferral. The poster never sleeps it out: an
@@ -104,9 +103,7 @@ async function postContent(
   line: PostedLine,
 ): Promise<PostResult> {
   const startedAt = deps.now();
-  // The precision-tuned pass, not redactText: the log rules would rewrite
-  // ordinary commit prose in the room.
-  const result = await postLine(redactOutbound(content), ctx.target, ctx.config, {
+  const result = await postLine(content, ctx.target, ctx.config, {
     fetch: deps.fetchImpl,
     sleep: deps.sleep,
     log: deps.log,

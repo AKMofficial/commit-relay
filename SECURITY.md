@@ -40,13 +40,13 @@ defends against and how.
 | **Cross-repo forgery with a shared secret**: one secret pasted into many repository hooks proves only that *a* holder of the secret sent this | Optional per-route `webhookSecretEnv`. When set, the handler records which secret matched and rejects `401` if that secret's route is not the route `repository.full_name` resolves to. Required for any multi-room `ROUTES` deployment spanning trust levels. |
 | **Timing attack on signature comparison** | Constant-time by construction: `crypto.subtle.verify` instead of sign-then-compare. A grep invariant forbids `===`/`!==` where either operand's identifier contains `token`, `secret`, `digest`, or `signature`. |
 | **Replay**: GitHub's signature carries no timestamp | TLS prevents capture. `X-GitHub-Delivery` is *not* covered by the HMAC and is therefore not a replay control. Dedup keys on `(repo, sha, bucketId, chatId)`, derived entirely from signed bytes. No freshness window ships; the worst case of a successful replay is a duplicate chat line. |
-| **HTML injection into a private chat room**: a contributor writes markup into a commit subject, a branch name, or `git config user.name` | Fixed render order: sanitize → truncate the source → escape (`& < > " '`) → insert `<br>`. Every payload-derived value passes `escapeHtml` with no exception, enforced by a grep invariant over `src/render/`. |
+| **HTML injection into a private chat room**: a contributor writes markup into a commit subject, a branch name, or `git config user.name` | Fixed render order: sanitize → redact → truncate the source → escape (`& < > " '`) → insert `<br>`. Every payload-derived value passes `escapeHtml` with no exception, enforced by a grep invariant over `src/render/`. |
 | **Bidi / invisible-character spoofing** | `sanitizeText()` runs on every payload-derived string: repo name, author, branch, ref, message: stripping every control and format character (C0/C1, zero-width, bidi, U+FEFF, the tag block), every other default-ignorable code point (Hangul fillers, variation selectors, the combining grapheme joiner) and the braille blank, mapping U+2028/U+2029 to LF, then `normalize('NFC')`. A branch or base ref that sanitizing would change is not routed at all, so `ma<U+200B>in` can never match a `main` allowlist. Truncation is by code point, never `.length`. |
 | **Link injection via an attribute** | Every value entering an `href` also passes `safeUrl()`: scheme must be `https:` and the origin must equal the configured GitHub web origin. On failure the value renders as escaped plain text with no link. |
-| **Secret leakage into logs**: `BASECAMP_CHATBOT_KEY` is a URL path segment, so logging a URL leaks it | Shape-based redaction applied to the serialized NDJSON string inside the logger, so no field name can bypass it. |
+| **Secret leakage into logs**: `BASECAMP_CHATBOT_KEY` is a URL path segment, so logging a URL leaks it | Shape-based redaction applied inside the logger to every string value at any depth, before serialization, so no field name can bypass it and no mask can break the JSON. |
 | **Secret leakage into error bodies** | `sanitizeBasecampError()` rebuilds the message from `{status, statusText}` rather than wrapping the original; response bodies are drained but never embedded. |
 | **Over-scoped GitHub token** | Documented as a fine-grained PAT with **Contents: read** on exactly the relayed repositories. Per-route `githubTokenEnv` never falls back to the global token, and naming an unset variable is a boot error rather than a silent downgrade. Per-route `githubApiBase` keeps a GHES PAT off `api.github.com`. |
-| **Denial of service** | A body limit just above GitHub's 25 MB cap, a running byte counter that cancels chunked bodies, a process-wide in-flight-bytes semaphore on Node, `per_page=1` plus a hard byte budget on the GitHub commit fetch, and bounded queue depth, queue bytes, dedup entries, and commits per push. |
+| **Denial of service** | A body limit just above GitHub's 25 MB cap, a running byte counter that cancels chunked bodies, a process-wide in-flight-bytes budget on Node with a per-client share and a separate lane for small bodies, no body read without a well-formed signature header, a 15 s upload deadline on Node, a rate limit split by signature shape, `per_page=1` plus a hard byte budget on the GitHub commit fetch, and bounded queue depth, queue bytes, dedup entries, and commits per push. |
 | **ReDoS in glob matching**: the pattern is config-controlled but the subject is payload-controlled | Patterns compile once at boot with a length cap and a limit of two `**` tokens; the translation emits linear-time constructs only; refs longer than 512 bytes are rejected before matching. |
 | **Dependency supply chain** | Two runtime dependencies, both with no transitive tree, asserted in CI. `packageManager` pinned with its integrity hash. `--frozen-lockfile --ignore-scripts` on every install, a blocking `pnpm audit --audit-level=high`, every action pinned to a 40-hex SHA, `persist-credentials: false` on every checkout, `contents: read` by default, and never `pull_request_target`. |
 | **Leaking the operator's private config into a public fork** | `.gitignore` covers `.env*`, `.dev.vars*`, and `*config*.json` with explicit re-includes for the examples; `.dockerignore` is asserted in CI to be a superset of those entries; gitleaks runs with full history and a custom chatbot-key rule; `scripts/check-placeholders.sh` greps for shapes, not brand strings. |
@@ -98,12 +98,14 @@ Documented, not fixed. Each is a deliberate decision.
 - **The chatbot key is a bearer credential in a URL path.** That is Basecamp's integration
   design, not a choice this project makes. Redaction covers the logs; the key's presence
   in the request line is inherent.
-- **Per-route secrets multiply pre-auth HMAC work.** An unsigned request is verified
-  against the secret of the route its claimed repo matches, so each route secret is one
-  HMAC per request; the rate limiter bounds it.
-- **Forged, well-shaped signatures can drain the signed global bucket.** `/64` keying
+- **Per-route secrets multiply pre-auth HMAC work.** The repository is unknown until the
+  body is parsed, so a request with a well-formed signature is verified against the global
+  secret and every distinct route secret: one HMAC each. The rate limiter bounds it, and a
+  request without a well-formed signature costs none.
+- **Forged, well-shaped signatures can drain the signed buckets.** `/64` keying
   bounds a single IPv6 host, not a distributed sender, and legitimate deliveries share
-  that bucket.
+  the global one. Behind a proxy that `TRUSTED_PROXY_HOPS` does not declare they share the
+  per-client one too, so set it.
 - **Rate limiting and replay dedup are per isolate, in memory.** A captured signed
   delivery can be replayed to another isolate or after a restart. The Workers target
   also has no memory bound across requests beyond the platform's own.

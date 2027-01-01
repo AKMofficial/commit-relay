@@ -14,6 +14,9 @@ export interface ClientIpOptions {
 
 const UNKNOWN = 'unknown';
 
+const XFF_IGNORED_HINT =
+  'A proxy seems to be in front. Set TRUSTED_PROXY_HOPS to the number of proxies, or all clients share one rate limit.';
+
 const LOOPBACK = /^(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1)$/;
 const RFC1918 = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/;
 /** CGNAT 100.64.0.0/10 and link-local 169.254.0.0/16: some PaaS proxies connect from these. */
@@ -63,21 +66,30 @@ export function resolveClientIp(headers: Headers, options: ClientIpOptions): str
   }
 
   const hops = options.trustedProxyHops ?? 0;
-  if (hops === 0) return socket ?? UNKNOWN;
-  const warnMismatch = (fields: Record<string, unknown>): void => {
-    if (throttled('xff_hops_mismatch', NOISE_LOG_WINDOW_MS, Date.now())) {
-      options.log?.('warn', 'xff_hops_mismatch', { hops, ...fields });
-    }
+  // A caller without a logger must not spend the window, or the one that has a
+  // logger finds it used up and the warning is never written.
+  const warn = (event: string, fields: Record<string, unknown>): void => {
+    if (options.log === undefined) return;
+    if (throttled(event, NOISE_LOG_WINDOW_MS, Date.now())) options.log('warn', event, { hops, ...fields });
   };
 
+  if (hops === 0) {
+    // A private peer that forwards an address is almost always a proxy nobody
+    // declared, and then every client behind it shares one rate-limit bucket.
+    if (socket !== null && isPrivatePeer(socket) && headers.get('x-forwarded-for') !== null) {
+      warn('xff_ignored', { hint: XFF_IGNORED_HINT });
+    }
+    return socket ?? UNKNOWN;
+  }
+
   if (socket === null || !isPrivatePeer(socket)) {
-    warnMismatch({ reason: 'untrusted_peer' });
+    warn('xff_hops_mismatch', { reason: 'untrusted_peer' });
     return socket ?? UNKNOWN;
   }
 
   const entries = forwardedEntries(headers.get('x-forwarded-for'));
   if (entries.length < hops) {
-    warnMismatch({ entries: entries.length });
+    warn('xff_hops_mismatch', { entries: entries.length });
     return socket;
   }
 

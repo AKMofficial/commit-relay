@@ -5,6 +5,7 @@
 import { escapeHtml } from '../core/escape.ts';
 import { contentBytes } from '../core/bytes.ts';
 import { clipCodePoints } from './truncate.ts';
+import { redactOutbound } from '../security/redact.ts';
 import { sanitizeText } from '../security/sanitize.ts';
 import { safeUrl } from '../security/safe-url.ts';
 import { S } from './strings.ts';
@@ -47,7 +48,7 @@ export const pair = (label: string, valueHtml: string): string =>
 export const wide = (valueHtml: string): string =>
   `<tr><td colspan="2">${valueHtml}<br>\n</td></tr>\n`;
 
-export const plain = (raw: string): string => escapeHtml(sanitizeText(raw));
+export const plain = (raw: string): string => escapeHtml(redactOutbound(sanitizeText(raw)));
 
 /** Shared by every table, so a tag push is never labelled "Branch" in one of
  *  them and "Tag" in another. */
@@ -88,11 +89,12 @@ export function assembleDocument(
 
 /**
  * Order is load-bearing:
- *   sanitize -> truncate the SOURCE -> escape -> insert <br> -> collapse.
- * Truncating before escaping is what stops a slice landing mid-entity.
+ *   sanitize -> redact -> truncate the SOURCE -> escape -> insert <br> -> collapse.
+ * Truncating before escaping is what stops a slice landing mid-entity, and after
+ * redacting is what stops it leaving the readable half of a credential.
  */
 export function renderMessageBody(raw: string, maxCodePoints: number): string {
-  const cleaned = sanitizeText(raw).trimEnd();
+  const cleaned = redactOutbound(sanitizeText(raw)).trimEnd();
   const clipped = clipCodePoints(cleaned, maxCodePoints);
   return escapeHtml(clipped)
     .replace(/\n/g, '<br>')
@@ -104,7 +106,9 @@ export function renderMessageBody(raw: string, maxCodePoints: number): string {
 export const withLinkBelow = (bodyHtml: string, linkHtml: string): string =>
   bodyHtml === '' || linkHtml === '' ? bodyHtml + linkHtml : `${bodyHtml}<br><br>${linkHtml}`;
 
-export function anchor(url: string | null, text: string, origin: string): string {
+export function anchor(rawUrl: string | null, text: string, origin: string): string {
+  // An accepted URL does not pass through plain(), so it is redacted here.
+  const url = rawUrl === null ? null : redactOutbound(rawUrl);
   const safe = safeUrl(url, origin); // https only, origin must match; null otherwise
   if (safe) return ` <a href="${escapeHtml(safe)}">${escapeHtml(text)}</a>`;
   // A rejected URL is still shown, as inert escaped text with no <a> wrapper,

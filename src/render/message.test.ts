@@ -410,7 +410,8 @@ describe('hrefs', () => {
         'http://github.com/your-org/your-repo/commit/abc1234',
       'https://evil.example/your-org/your-repo/commit/abc1234':
         'https://evil.example/your-org/your-repo/commit/abc1234',
-      'https://github.com@evil.example/x': 'https://github.com@evil.example/x',
+      // Userinfo is masked like any credential in a URL.
+      'https://github.com@evil.example/x': 'https://***@evil.example/x',
     };
 
     for (const [bad, asText] of Object.entries(rejected)) {

@@ -38,8 +38,8 @@ import { rateLimitKey, resolveClientIp } from './clientip.ts';
 import { healthDeps } from './health.ts';
 import { createRateLimiter, type RateLimiter } from './ratelimit.ts';
 
-/** Classification for the log line only; the accept/reject decision is
- *  verifySignature's, which applies the identical gate itself. */
+/** Rejects early and picks the rate-limit half; accepting is only ever
+ *  verifySignature's decision, which applies the identical gate itself. */
 const SIGNATURE_SHAPE = /^sha256=[0-9a-f]{64}$/;
 const DELIVERY_ID = /^[0-9a-fA-F-]{1,64}$/;
 
@@ -384,6 +384,20 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
       log('warn', 'webhook_body_too_large', { ip, declared });
       return empty(413);
     }
+
+    // ---- gate 4a: signature shape, before the body is read ----
+    // No body can make a missing or malformed header verify, so nothing is buffered
+    // for one.
+    const header = request.headers.get('x-hub-signature-256');
+    const rejectSignature = (evt: string): Response => {
+      // The client IP only: never the supplied header, never a computed digest. The
+      // response never says which of the three cases it was.
+      if (shouldLogAuthFailure(ip, now())) log('warn', evt, { ip });
+      return new Response('unauthorized', { status: 401 });
+    };
+    if (header === null) return rejectSignature('webhook_signature_missing');
+    if (!SIGNATURE_SHAPE.test(header)) return rejectSignature('webhook_signature_malformed');
+
     let raw: Uint8Array<ArrayBuffer> | null;
     try {
       raw = await readCapped(request.body, cfg.MAX_BODY_BYTES);
@@ -396,26 +410,14 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
       return empty(413);
     }
 
-    // ---- gate 4: signature ----
+    // ---- gate 4b: signature ----
     // Verified against every configured secret, recording which matched; with no
     // per-route secret there is one candidate and one verify call.
-    const header = request.headers.get('x-hub-signature-256');
     const matchedEnvNames = new Set<string | null>();
     for (const candidate of secrets) {
       if (await verify(raw, header, candidate.secret)) matchedEnvNames.add(candidate.envName);
     }
-    if (matchedEnvNames.size === 0) {
-      const evt =
-        header === null
-          ? 'webhook_signature_missing'
-          : SIGNATURE_SHAPE.test(header)
-            ? 'webhook_signature_invalid'
-            : 'webhook_signature_malformed';
-      // The client IP only: never the supplied header, never a computed digest,
-      // never which of the three cases it was.
-      if (shouldLogAuthFailure(ip, now())) log('warn', evt, { ip });
-      return new Response('unauthorized', { status: 401 });
-    }
+    if (matchedEnvNames.size === 0) return rejectSignature('webhook_signature_invalid');
 
     // Verified: refund both tokens spent at gate 1, so the limit charges only forgeries.
     creditRateLimit();

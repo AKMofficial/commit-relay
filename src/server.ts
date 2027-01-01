@@ -5,6 +5,8 @@ import { formatProblems, logConfigLoaded, tryGetConfig } from './config/load.ts'
 import { type Deps, createDeps } from './runtime/deps.ts';
 import type { RelayJob } from './core/types.ts';
 import { app, setAppContext } from './http/app.ts';
+import { createBodyBudget } from './http/body-budget.ts';
+import { rateLimitKey, resolveClientIp } from './http/clientip.ts';
 import { setHealthDeps } from './http/health.ts';
 import { createLifecycle } from './lifecycle.ts';
 import { createLogger, loggerFor, NOISE_LOG_WINDOW_MS, throttled } from './obs/log.ts';
@@ -16,7 +18,8 @@ import { createMemoryDedup } from './queue/adapters/store-memory.ts';
 // A slow-loris body must not pin a socket, and neither timeout has a useful
 // default in node's http server.
 const HEADERS_TIMEOUT_MS = 15_000;
-const REQUEST_TIMEOUT_MS = 60_000;
+/** GitHub gives up on a delivery after 10 s, so a slower body is never a delivery. */
+const REQUEST_TIMEOUT_MS = 15_000;
 
 /** The drain margin: SIGKILL must not land while the drain is still running. */
 const DRAIN_MARGIN_MS = 5_000;
@@ -120,11 +123,10 @@ if (Number.isFinite(drainingSeconds) && drainingSeconds > 0) {
   });
 }
 
-// Three times the per-request cap: above it the process sheds rather than
-// letting concurrent 26 MB bodies co-exist in a capped heap. Bytes are
-// charged as they arrive, not from the declared Content-Length alone.
-const IN_FLIGHT_MAX_BYTES = config.MAX_BODY_BYTES * 3;
-let inFlightBytes = 0;
+// Above the budget the process sheds rather than letting concurrent 26 MB bodies
+// co-exist in a capped heap. Bytes are charged as they arrive, not from the
+// declared Content-Length alone.
+const bodyBudget = createBodyBudget(config.MAX_BODY_BYTES);
 
 const server = serve(
   {
@@ -143,22 +145,33 @@ const server = serve(
         }
         return new Response(null, { status: 411 });
       }
-      if (declared > 0 && inFlightBytes + declared > IN_FLIGHT_MAX_BYTES) {
-        log('warn', 'in_flight_bytes_exceeded', { inFlightBytes, cost: declared });
+
+      const peer = env.incoming?.socket?.remoteAddress;
+      const address = typeof peer === 'string' && peer !== '' ? peer : null;
+      const client = rateLimitKey(
+        resolveClientIp(request.headers, {
+          target: 'node',
+          trustedProxyHops: config.TRUSTED_PROXY_HOPS,
+          socketAddress: address,
+        }),
+      );
+      const shed = (cost: number): void => {
+        if (throttled('in_flight', NOISE_LOG_WINDOW_MS, Date.now())) {
+          log('warn', 'in_flight_bytes_exceeded', { inFlightBytes: bodyBudget.usedBytes(), cost });
+        }
+      };
+      const reservation = bodyBudget.admit(client, declared > 0 ? declared : 0);
+      if (reservation === null) {
+        shed(declared);
         return new Response(null, { status: 503, headers: { 'Retry-After': '5' } });
       }
 
-      let reserved = 0;
       let req = request;
       if (request.method !== 'GET' && request.body !== null) {
         const counter = new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
-            inFlightBytes += chunk.byteLength;
-            reserved += chunk.byteLength;
-            if (inFlightBytes > IN_FLIGHT_MAX_BYTES) {
-              if (throttled('in_flight', NOISE_LOG_WINDOW_MS, Date.now())) {
-                log('warn', 'in_flight_bytes_exceeded', { inFlightBytes });
-              }
+            if (!reservation.charge(chunk.byteLength)) {
+              shed(chunk.byteLength);
               controller.error(new Error('in_flight_bytes_exceeded'));
               return;
             }
@@ -171,12 +184,9 @@ const server = serve(
         });
       }
 
-      const address = env.incoming?.socket?.remoteAddress;
-      if (typeof address === 'string' && address !== '') peers.set(req, address);
+      if (address !== null) peers.set(req, address);
 
-      return Promise.resolve(app.fetch(req, envSource)).finally(() => {
-        inFlightBytes -= reserved;
-      });
+      return Promise.resolve(app.fetch(req, envSource)).finally(() => reservation.release());
     },
     port: config.PORT,
     serverOptions: {

@@ -8,7 +8,9 @@ const CREDENTIAL_SHAPES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, '***'],        // fine-grained PAT shape
   [/\bsha256=[0-9a-f]{64}\b/g, 'sha256=***'],          // never echo a supplied or computed digest
   [/\bsha1=[0-9a-f]{40}\b/g, 'sha1=***'],              // legacy X-Hub-Signature digest
-  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, '***'], // JWT
+  // JWT. The lookarounds admit one attempt per run of token characters, so text that
+  // repeats the prefix stays linear.
+  [/(?<![\w-])(?=[\w-]+\.[\w-]{8,}\.)([\w-]*?)\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '$1***'],
 ];
 
 /**
@@ -59,7 +61,7 @@ function maskLiterals(s: string): string {
   return out;
 }
 
-/** Applied to the serialized NDJSON line and to every thrown error message.
+/** Applied to every string in a log line and to every thrown error message.
  *  Tuned for recall; use `redactOutbound` for anything a human reads. */
 export function redactText(s: string): string {
   let out = maskLiterals(s);
@@ -79,7 +81,8 @@ const OUTBOUND_SHAPES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi, 'Bearer ***'],
 ];
 
-/** Applied to the assembled Basecamp `content` before it is posted. Tuned for
+/** Applied by the renderer to each source text, before it is clipped and escaped: run
+ *  over finished HTML, a mask could swallow a tag or outgrow the size check. Tuned for
  *  precision: a false positive here corrupts the message. `redactText` masks any
  *  8+ char word after "token", which would rewrite routine commit subjects.
  *  Registered secrets are still masked by literal match. */

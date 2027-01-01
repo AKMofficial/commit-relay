@@ -57,13 +57,14 @@ service in the dashboard. Nothing in the repository sets them for you:
 | Builder | **Settings** | Dockerfile (`DOCKERFILE`), path `Dockerfile` |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | **Variables** | `30` |
 | `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS` | **Variables** | `0` (the default; set it anyway so it is visible) |
+| `TRUSTED_PROXY_HOPS` | **Variables** | `1`, so Railway's proxy does not put every client in one rate-limit bucket |
 | Healthcheck path | **Settings** | `/healthz` |
 | Healthcheck timeout | **Settings** | `30` seconds |
 | Replicas | **Settings** | `1` |
 | Restart policy | **Settings** | On failure, max `10` retries |
 | Serverless | **Settings** | Off (the default) |
 
-The two variables are Railway's documented controls for a redeploy
+The two `RAILWAY_*` variables are Railway's documented controls for a redeploy
 (<https://docs.railway.com/reference/variables>). Railway reads them, and so does the
 service: at boot it logs `warn drain_budget_exceeded` if
 `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` is too short for `SHUTDOWN_DRAIN_MS`, and
@@ -126,10 +127,14 @@ Set secrets as Railway variables, never in the image.
 The same image works unchanged. In `fly.toml`:
 
 ```toml
+kill_signal = "SIGTERM"
+kill_timeout = 30
+
+[env]
+  TRUSTED_PROXY_HOPS = "1"
+
 [[services]]
   internal_port = 3000
-  kill_signal = "SIGTERM"
-  kill_timeout = 30
 ```
 
 Run **exactly one machine**, the one-replica reasoning above applies identically.
@@ -170,8 +175,9 @@ This applies to the container only. On Cloudflare Workers there is nothing to se
 because Cloudflare reports the real client address itself.
 
 Behind a proxy, set `TRUSTED_PROXY_HOPS` to the number of proxies that append to
-`X-Forwarded-For`: `0` for a bare Docker host or VPS, `1` for Railway, Fly or Render,
-`2` with a CDN in front. The wrong value makes every client share one rate-limit bucket.
+`X-Forwarded-For`: `0` when nothing is in front, `1` for Railway, Fly, Render or your own
+reverse proxy, `2` with a CDN in front of one of those. Too low a value makes every client
+share one rate-limit bucket, and the service logs `warn xff_ignored` when it sees that.
 
 `docker-compose.yml` in the repository root is the same thing with `env_file: .env`:
 `docker compose up -d`.

@@ -10,7 +10,8 @@ reason no longer holds. The enforced source rules have their own page,
 
 Every `POST` passes through the same ladder, in this order: path and method (`404`),
 the per-IP and global rate limit (`429`), the body-size cap (`413`), `Content-Type`
-(`415`), then the signature (`401`). Only after the signature passes does anything read
+(`415`), then the signature (`401`), whose header must be present and well formed before
+the body is read at all. Only after the signature passes does anything read
 the event header, answer `ping` (`204`), ignore other events (`204`), parse the JSON
 (`400`), check the payload shape (`422`), check the route's own secret (`401`), and
 finally filter, route and enqueue (`202`). The order is the point: an unauthenticated
@@ -19,8 +20,10 @@ allocates per commit or calls out to the network runs before the signature is ve
 The path and rate-limit checks run in a middleware in front of Hono's body limit,
 because that middleware buffers a chunked body whole and a flood must never reach that
 allocation. On Node, [src/server.ts](../src/server.ts) adds two more gates in front of
-all of this: a body without `Content-Length` gets `411`, and the total bytes in flight
-across all requests are capped. Lives in [src/http/webhook.ts](../src/http/webhook.ts)
+all of this: a body without `Content-Length` gets `411`, and the total bytes in flight are
+capped, with a separate lane for small bodies and a share per client, so slow or large
+uploads cannot refuse ordinary deliveries
+([src/http/body-budget.ts](../src/http/body-budget.ts)). Lives in [src/http/webhook.ts](../src/http/webhook.ts)
 and [src/http/app.ts](../src/http/app.ts).
 
 Changing it means: anything you move above the signature check runs for every forged

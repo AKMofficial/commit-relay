@@ -189,6 +189,39 @@ describe('createLogger', () => {
   });
 });
 
+describe('a log line always parses', () => {
+  const one = (fields: Record<string, unknown>): Record<string, unknown> => {
+    const lines = capture(() => {
+      createLogger({ level: 'info', target: 'node' })('info', 'evt', fields);
+    });
+    expect(lines).toHaveLength(1);
+    return JSON.parse(lines[0] as string) as Record<string, unknown>;
+  };
+
+  it('when a masked value is followed by a quote, at any depth', () => {
+    const line = one({
+      query: '?key=a"b',
+      path: '/integrations/a"b',
+      nested: { list: ['?token=a"b'] },
+    });
+    expect(line['query']).toBe('?key=***"b');
+    expect(line['path']).toBe('/integrations/***"b');
+    expect(line['nested']).toEqual({ list: ['?token=***"b'] });
+  });
+
+  it('masks a token that starts right after a newline', () => {
+    expect(one({ text: `first\nghp_${'a'.repeat(36)}` })['text']).toBe('first\n***');
+  });
+
+  it('when a field cannot be serialized, keeping the fields that can', () => {
+    const cycle: Record<string, unknown> = {};
+    cycle['self'] = cycle;
+    const line = one({ cycle, big: 1n, repo: 'your-org/your-repo' });
+    expect(line).toMatchObject({ evt: 'evt', repo: 'your-org/your-repo', unserializable: true });
+    expect(line).not.toHaveProperty('cycle');
+  });
+});
+
 describe('the delivery field', () => {
   it('emits the job field deliveryId under its log name', () => {
     const lines = capture(() => {

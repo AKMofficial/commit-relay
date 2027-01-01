@@ -147,6 +147,29 @@ describe('redactOutbound', () => {
   });
 });
 
+describe('the JWT shape', () => {
+  const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.sig_part';
+
+  it('masks a JWT that follows a hyphen, and keeps the text before it', () => {
+    expect(redactText(`session-${JWT} end`)).toBe('session-*** end');
+    expect(redactOutbound(`(${JWT})`)).toBe('(***)');
+  });
+
+  it('leaves dotted text that only resembles one alone', () => {
+    for (const text of ['eyJshort.a.b', 'some-long-word.another-word.third', 'eyJ']) {
+      expect(redactText(text)).toBe(text);
+    }
+  });
+
+  it('stays linear on text that repeats the prefix', () => {
+    // Quadratic matching took seconds at this length; linear takes a few milliseconds.
+    const hostile = '-eyJ'.repeat(50_000);
+    const startedAt = Date.now();
+    expect(redactText(hostile)).toBe(hostile);
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+  });
+});
+
 describe('redactText credential shapes', () => {
   it('masks Basic auth, query-string credentials, sha1 digests and JWTs', () => {
     expect(redactText('Authorization: Basic dXNlcjpwYXNzd29yZA==')).toBe('Authorization: Basic ***');

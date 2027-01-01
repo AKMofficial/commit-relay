@@ -46,6 +46,13 @@ function normalize(name: string, value: unknown): unknown {
   return FULL_SHA.test(value) ? value.slice(0, 7) : value;
 }
 
+/** Runs on every string value at any depth, so an unusual field name cannot bypass
+ *  it, and before JSON escaping, so a mask can never swallow an escape and leave a
+ *  line that no longer parses. */
+function redactValue(_key: string, value: unknown): unknown {
+  return typeof value === 'string' ? redactText(value) : value;
+}
+
 export function parseLevel(value: string | undefined, fallback: LogLevel = 'info'): LogLevel {
   const v = (value ?? '').toLowerCase();
   return v in ORDER ? (v as LogLevel) : fallback;
@@ -86,15 +93,16 @@ export function createLogger(options: LoggerOptions): LogFn {
 
     let serialized: string;
     try {
-      serialized = JSON.stringify(line);
+      serialized = JSON.stringify(line, redactValue);
     } catch {
-      // A field carrying a cycle or a BigInt must not take the process down.
-      serialized = JSON.stringify({ ...line, evt: event, unserializable: true });
+      // A field carrying a cycle or a BigInt must not take the process down, so only
+      // the fields that are certain to serialize are kept.
+      const safe = Object.entries(line).filter(
+        ([, value]) => value === null || ['string', 'number', 'boolean'].includes(typeof value),
+      );
+      serialized = JSON.stringify({ ...Object.fromEntries(safe), unserializable: true }, redactValue);
     }
-
-    // Redaction runs on the serialized line, so it cannot be bypassed by
-    // choosing an unusual field name.
-    console.log(redactText(serialized));
+    console.log(serialized);
   };
 }
 

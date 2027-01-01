@@ -18,31 +18,33 @@ export async function readCapped(
   if (body === null) return new Uint8Array(0);
 
   const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
+  // One growing buffer, never a list of chunks: a body sent a byte at a time would
+  // otherwise cost one object per byte, far more memory than its size.
+  let buffer = new Uint8Array(0);
   let total = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       if (value === undefined) continue;
+      const offset = total;
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
         return null;
       }
-      chunks.push(value);
+      if (total > buffer.byteLength) {
+        const grown = new Uint8Array(Math.min(maxBytes, Math.max(total, buffer.byteLength * 2)));
+        grown.set(buffer.subarray(0, offset));
+        buffer = grown;
+      }
+      buffer.set(value, offset);
     }
   } finally {
     reader.releaseLock();
   }
 
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
+  return buffer.byteLength === total ? buffer : buffer.slice(0, total);
 }
 
 /** The ceiling every glob subject and every ref name is checked against.
