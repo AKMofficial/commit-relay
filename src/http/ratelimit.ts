@@ -1,8 +1,10 @@
 /** Webhook gate 1: a per-IP bucket plus a global bucket at a hundred times its size,
  *  so spoofing a fresh key per request cannot escape a ceiling.
  *
- *  The global bucket is split by signature SHAPE, which only separates well-formed
- *  callers from malformed ones; a forged 64-hex header draws on the signed half too.
+ *  Both are split by signature SHAPE, so requests without a well-formed signature
+ *  cannot refuse one that has it, even when they share an address (a proxy that
+ *  TRUSTED_PROXY_HOPS does not declare). Shape only separates well-formed callers
+ *  from malformed ones; a forged 64-hex header draws on the signed half too.
  *  The guarantee that holds is the refund: a delivery that passes HMAC gets both its
  *  tokens back, so RATE_LIMIT_PER_MINUTE only ever charges requests that fail
  *  verification. GitHub sends from a small pool of addresses, so a busy org hook
@@ -23,7 +25,7 @@ export interface RateLimiterOptions {
 }
 
 export interface RateLimiter {
-  /** `signed` selects the global half: true only for a well-shaped signature header. */
+  /** `signed` selects the half of both buckets: true only for a well-shaped signature header. */
   check(key: string, signed?: boolean): RateLimitDecision;
   /** Refund both tokens after HMAC verification. `key` is the one passed to `check`. */
   credit(key: string, signed?: boolean): void;
@@ -71,9 +73,12 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     }
   }
 
+  const bucketKey = (key: string, signed: boolean): string => `${signed ? 's' : 'u'}|${key}`;
+
   return {
-    check(key, signed = false) {
+    check(client, signed = false) {
       const at = options.now();
+      const key = bucketKey(client, signed);
       const globalBucket = globalBuckets[signed ? 'signed' : 'unsigned'];
 
       let bucket = buckets.get(key);
@@ -105,11 +110,11 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       return { allowed: true, scope: null, retryAfterSeconds: 0 };
     },
 
-    credit(key, signed = false) {
+    credit(client, signed = false) {
       const at = options.now();
       refund(globalBuckets[signed ? 'signed' : 'unsigned'], globalCapacity, at);
       // A pruned bucket was already full, so there is nothing to refund.
-      const bucket = buckets.get(key);
+      const bucket = buckets.get(bucketKey(client, signed));
       if (bucket !== undefined) refund(bucket, perIpCapacity, at);
     },
   };

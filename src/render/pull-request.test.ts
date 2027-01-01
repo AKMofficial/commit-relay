@@ -101,6 +101,26 @@ describe('buildPullRequestTable golden output', () => {
     expect(html).toContain('https://evil.example/pull/42');
   });
 
+  it.each([
+    'see //basecamp.com/1/integrations/x',
+    'https://user:pw@example.com/x',
+    `ghp_${'a'.repeat(36)}`,
+  ])('keeps the link whole when the title ends in maskable text: %s', (title) => {
+    const html = buildPullRequestTable({ ...pr, title }, lim);
+    expect(html).toContain('***');
+    expect(html).toContain(`<br><br><a href="${pr.htmlUrl}">`);
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html.match(/<\/a>/g)).toHaveLength(1);
+  });
+
+  it('measures the size after masking, which can lengthen the text', () => {
+    const view = { ...pr, title: '://@'.repeat(300) };
+    const capped = { ...lim, contentMaxBytes: contentBytes(buildPullRequestTable({ ...pr, title: '' }, lim)) + 1_500 };
+    const html = buildPullRequestTable(view, capped);
+    expect(contentBytes(html)).toBeLessThanOrEqual(capped.contentMaxBytes);
+    expect(html).toContain('View the pull request');
+  });
+
   it('falls back to the link alone when the title cannot fit', () => {
     const view = { ...pr, title: 'x'.repeat(5000) };
     const bare = contentBytes(buildPullRequestTable({ ...pr, title: '' }, lim));

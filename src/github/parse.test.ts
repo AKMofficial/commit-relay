@@ -112,6 +112,13 @@ describe('parsePush', () => {
     expect(ok(run(payload({ ref: 'refs/heads/main' })).result).ref).toBe('refs/heads/main');
   });
 
+  it.each(['release/\u212A8s', 'a\u037Eb', 'a\u1FEFb'])(
+    'blanks %j, which normalizes into the ASCII name of another branch',
+    (name) => {
+      expect(ok(run(payload({ ref: `refs/heads/${name}` })).result).ref).toBe('');
+    },
+  );
+
   it('keeps a decomposed (NFD) branch name routable', () => {
     const ref = 'refs/heads/cafe\u0301';
     expect(ok(run(payload({ ref })).result).ref).toBe('refs/heads/caf\u00e9');

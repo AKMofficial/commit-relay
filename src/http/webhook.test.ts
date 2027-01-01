@@ -321,7 +321,10 @@ describe('the size cap', () => {
     const res = await handler({ verify })(
       request('/webhook', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-hub-signature-256': `sha256=${'0'.repeat(64)}`,
+        },
         body: stream,
         duplex: 'half',
       }),
@@ -479,6 +482,45 @@ describe('gate 1: the rate limiter', () => {
     expect(res.status).toBe(202);
   });
 
+  it('an unsigned flood from a shared address cannot 429 a signed delivery', async () => {
+    const c = clock();
+    const h = handler({ log: recorder().log, now: c.now, socketAddress: () => '10.0.0.2' });
+    const env = createEnv({ RATE_LIMIT_PER_MINUTE: '2' });
+    const unsigned = () =>
+      h(request('/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: PUSH }), env);
+    expect([(await unsigned()).status, (await unsigned()).status, (await unsigned()).status]).toEqual([401, 401, 429]);
+    expect((await h(request('/webhook', await signedInit(PUSH)), env)).status).toBe(202);
+  });
+
+  it.each([
+    ['missing', {}],
+    ['malformed', { 'x-hub-signature-256': 'sha256=short' }],
+  ])('refuses a %s signature header without reading the body', async (_name, extra) => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          pulled += 1;
+          // Never delivers: a handler that read the body would hang here.
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const verify = vi.fn(async () => true);
+    const res = await handler({ verify })(
+      request('/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...extra },
+        body,
+        duplex: 'half',
+      }),
+      createEnv(),
+    );
+    expect(res.status).toBe(401);
+    expect(pulled).toBe(0);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
   it('a forged X-Forwarded-For cannot mint a fresh bucket at TRUSTED_PROXY_HOPS=0', async () => {
     const c = clock();
     const h = handler({ verify: async () => false, log: recorder().log, now: c.now, socketAddress: () => '203.0.113.7' });
@@ -510,6 +552,28 @@ describe('resolveClientIp', () => {
       socketAddress: '127.0.0.1',
     });
     expect(ip).toBe('127.0.0.1');
+  });
+
+  it('warns once at 0 when a private peer forwards an address, and not for a public one', () => {
+    const { log, lines } = recorder();
+    const at = (socketAddress: string) =>
+      resolveClientIp(headers({ 'x-forwarded-for': '1.2.3.4' }), {
+        target: 'node',
+        trustedProxyHops: 0,
+        socketAddress,
+        log,
+      });
+    expect(at('203.0.113.50')).toBe('203.0.113.50');
+    expect(lines).toEqual([]);
+    // src/server.ts resolves the address first, without a logger.
+    resolveClientIp(headers({ 'x-forwarded-for': '1.2.3.4' }), {
+      target: 'node',
+      trustedProxyHops: 0,
+      socketAddress: '10.0.0.5',
+    });
+    expect(at('10.0.0.5')).toBe('10.0.0.5');
+    expect(at('10.0.0.5')).toBe('10.0.0.5');
+    expect(lines.map((line) => line.event)).toEqual(['xff_ignored']);
   });
 
   it('counts from the right at TRUSTED_PROXY_HOPS=2', () => {

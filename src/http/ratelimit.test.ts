@@ -69,6 +69,14 @@ describe('createRateLimiter', () => {
     expect(limiter.check('140.82.115.1', true).allowed).toBe(true);
   });
 
+  it('does not let an unsigned flood exhaust the signed half of its own address', () => {
+    const { now } = clock();
+    const limiter = createRateLimiter({ perMinute: 2, now });
+    for (let i = 0; i < 5; i++) limiter.check('proxy');
+    expect(limiter.check('proxy').scope).toBe('ip');
+    expect(limiter.check('proxy', true).allowed).toBe(true);
+  });
+
   it('does not spend an IP token when the global bucket is the one refusing', () => {
     const { now } = clock();
     const limiter = createRateLimiter({ perMinute: 4, now, globalMultiplier: 2 });

@@ -50,6 +50,23 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Security
 
+- Node and Docker: request bodies that arrive slowly can no longer use up the memory
+  budget that real deliveries need. Small bodies have their own share, one client can
+  hold only part of it, a request without a well-formed signature is refused before
+  its body is read, and an upload must finish in 15 seconds (was 60; GitHub gives up
+  after 10).
+- Requests without a well-formed signature no longer count against the rate limit of
+  signed deliveries from the same address. This mattered behind a proxy with
+  `TRUSTED_PROXY_HOPS` left at `0`. **On Railway, Fly, Render or behind your own
+  reverse proxy, set it to `1`**; the service now logs `warn xff_ignored` when it
+  looks wrong, and the docs say so for each platform.
+- A body sent in very small pieces no longer uses much more memory than its size.
+- Log lines stay valid JSON whatever text they carry, a refused oversized upload no
+  longer writes one line per request, and masking a JWT takes linear time.
+- Masking a credential in a commit message or title no longer breaks the GitHub link
+  below it, and the size limit is checked after masking.
+- A branch named with a character that only looks like `K`, `;` or a backtick no
+  longer matches an allowlist entry written with the real one.
 - hono 4.13.28 (from 4.13.18). Of the advisories fixed in between, none reaches
   commit-relay: they are in the AWS Lambda adapters, `validator()`, `mount()`,
   `except()`, `TrieRouter`, JSX streaming, routes with a regexp parameter, and

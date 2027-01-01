@@ -331,6 +331,60 @@ describe('the Node lifecycle', () => {
   );
 });
 
+describe('slow uploads', () => {
+  const MAX_BODY_BYTES = 65_536;
+
+  /** Sends the headers and all but the last byte of a body, then stalls. */
+  async function stall(port: number, length: number): Promise<Socket> {
+    const socket = connect(port, '127.0.0.1');
+    socket.on('error', () => {});
+    await new Promise<void>((resolve) => socket.once('connect', resolve));
+    socket.write(
+      `POST /webhook HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n`
+      + `X-Hub-Signature-256: sha256=${'0'.repeat(64)}\r\nContent-Length: ${length}\r\n\r\n`,
+    );
+    socket.write('x'.repeat(length - 1));
+    return socket;
+  }
+
+  it('do not refuse a signed delivery, even from the same address', async () => {
+    basecamp = await startBasecamp(0);
+    running = await startRelay(basecamp.port, { MAX_BODY_BYTES: String(MAX_BODY_BYTES) });
+    const relay = running;
+    await waitUntilReady(relay);
+
+    const stalled: Socket[] = [];
+    try {
+      for (let i = 0; i < 3; i += 1) stalled.push(await stall(relay.port, MAX_BODY_BYTES));
+      // The third upload does not fit, so the line proves the first ones are being held.
+      await waitFor(() => relay.lines.some((line) => line['evt'] === 'in_flight_bytes_exceeded'), 5_000);
+      expect(await deliver(relay.port)).toBe(202);
+    } finally {
+      for (const socket of stalled) socket.destroy();
+    }
+  }, 30_000);
+
+  it('an oversize Content-Length is refused with 413, unread', async () => {
+    basecamp = await startBasecamp(0);
+    running = await startRelay(basecamp.port, { MAX_BODY_BYTES: String(MAX_BODY_BYTES) });
+    const relay = running;
+    await waitUntilReady(relay);
+
+    const socket = connect(relay.port, '127.0.0.1');
+    try {
+      const answer = new Promise<string>((resolve) => {
+        socket.once('data', (data: Buffer) => resolve(data.toString('utf8')));
+      });
+      socket.write(
+        'POST /webhook HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 999999999\r\n\r\n',
+      );
+      expect(await answer).toMatch(/^HTTP\/1\.1 413 /);
+    } finally {
+      socket.destroy();
+    }
+  }, 30_000);
+});
+
 describe('the drain budget check at boot', () => {
   // Railway documents RAILWAY_DEPLOYMENT_DRAINING_SECONDS as the service variable
   // for the SIGTERM-to-SIGKILL window.

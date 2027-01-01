@@ -196,17 +196,20 @@ Two cases are not suppressed, by design rather than by oversight:
   no database. Set `SKIP_FORCED_PUSHES`, narrow `BRANCHES`, or accept the echo.
 
 
-`TRUSTED_PROXY_HOPS` must match the deployment, or the rate limiter becomes a no-op:
+`TRUSTED_PROXY_HOPS` must match the deployment. Too low, and every client shares the
+proxy's rate-limit bucket; too high, and a client can pick its own:
 
 | Deployment | Value | Why |
 |---|---|---|
-| `docker run -p 3000:3000`, docker-compose, a VPS with no proxy | `0` | There is no `X-Forwarded-For`. Honouring one lets a flooder pick a fresh rate-limit bucket per request |
-| Railway, Fly, Render | `1` | One trusted proxy appends the peer it observed; the rightmost entry is the trustworthy one |
+| `docker run`, docker-compose or a VPS, reached directly with no proxy | `0` | There is no `X-Forwarded-For`. Honouring one lets a flooder pick a fresh rate-limit bucket per request |
+| Railway, Fly, Render, or your own reverse proxy (nginx, Caddy, Traefik) in front of Docker or a VPS | `1` | One trusted proxy appends the peer it observed; the rightmost entry is the trustworthy one. Check that your own proxy sets `X-Forwarded-For` |
 | Cloudflare or another CDN in front of one of those | `2` | Two appenders |
 
 When the header carries fewer entries than `TRUSTED_PROXY_HOPS`, the resolver falls back
 to the socket address and logs `warn xff_hops_mismatch` rather than silently indexing
-into attacker-supplied data.
+into attacker-supplied data. At `0`, it logs `warn xff_ignored` when a request arrives from
+a private address with the header set, which usually means a proxy is in front and the value
+should be `1`.
 
 ### Observability
 

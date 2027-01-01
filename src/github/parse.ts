@@ -94,9 +94,14 @@ function capUnits(s: string, max: number): string {
  *  cannot turn a plain name into a look-alike: a presentation selector after an emoji
  *  (`fix/❤️`) or in a keycap (`1️⃣`), and a joiner between two emoji (`feat/👩‍💻`). */
 function routableRef(s: string, max: number): string {
+  if (ASCII_ALIAS.test(s)) return '';
   const nfc = s.normalize('NFC');
   return sanitizeText(nfc) === nfc.replace(EMOJI_GLUE, '') ? capUnits(nfc, max) : '';
 }
+
+/** The only code points NFC turns into ASCII (the Kelvin sign into K, and look-alikes
+ *  of the semicolon and the backtick): a ref using one imitates another ref. */
+const ASCII_ALIAS = /[\u212A\u037E\u1FEF]/;
 
 const EMOJI_GLUE =
   /(?<=\p{Extended_Pictographic})[\uFE0E\uFE0F]|(?<=[0-9#*])\uFE0F(?=\u20E3)|(?<=\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]?)\u200D(?=\p{Extended_Pictographic})/gu;
