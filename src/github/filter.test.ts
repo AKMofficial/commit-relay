@@ -205,6 +205,44 @@ describe('the fixture catalogue', () => {
     expect(skipReasons(lines)).toEqual(['non_distinct', 'non_distinct', 'no_commits']);
   });
 
+  it('keeps non-distinct commits when a narrower branch list may have hidden the first push', () => {
+    for (const BRANCHES of ['main', 'main,release/*']) {
+      const { decision, lines } = decide(nonDistinctRaw, { BRANCHES });
+      if (decision.kind !== 'commits') throw new Error('expected commits');
+      expect(decision.commits).toHaveLength(2);
+      expect(skipReasons(lines)).toEqual([]);
+    }
+  });
+
+  it('still rolls up a new branch that brings nothing new, whatever the branch list', () => {
+    const raw = JSON.parse(nonDistinctRaw) as Record<string, unknown>;
+    const created = JSON.stringify({ ...raw, before: '0'.repeat(40), created: true });
+    expect(decide(created, { BRANCHES: 'main' }).decision).toMatchObject({
+      kind: 'rollup',
+      rollupKind: 'branch_create',
+    });
+  });
+
+  it.each([
+    ['Merge pull request #42 from your-org/topic', true],
+    ["Merge branch 'main' into topic", true],
+    ["Merge branches 'a' and 'b'", true],
+    ["Merge remote-tracking branch 'origin/main'", true],
+    ["Merge tag 'v1.2.0'", true],
+    ["Merge commit 'abc1234'", true],
+    ['Merge commit from fork', true],
+    ['Merge the two config loaders', false],
+    ['Merge branch handling into one module', false],
+    ['Merged the config loaders', false],
+    ["Tidy up\n\nMerge branch 'main' into topic", false],
+  ])('flags %j as a merge: %s', (message, expected) => {
+    const raw = JSON.parse(mergeRaw) as { commits: Array<{ message: string }> };
+    raw.commits = raw.commits.slice(0, 1).map((commit) => ({ ...commit, message }));
+    const { decision } = decide(JSON.stringify(raw));
+    if (decision.kind !== 'commits') throw new Error('expected commits');
+    expect(decision.mergeCandidates.size === 1).toBe(expected);
+  });
+
   it('push.non-distinct.json posts both commits when the skip is off', () => {
     const { decision } = decide(nonDistinctRaw, { SKIP_NON_DISTINCT: 'false' });
     if (decision.kind !== 'commits') throw new Error('expected commits');

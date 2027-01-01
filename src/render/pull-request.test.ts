@@ -80,6 +80,17 @@ describe('buildPullRequestTable golden output', () => {
     expect(label('review_changes_requested')).toBe('Pull request #42 changes requested');
   });
 
+  it('marks a review by someone outside the repository', () => {
+    const html = (outsideReviewer?: boolean): string =>
+      buildPullRequestTable(
+        { ...pr, kind: 'review_approved', ...(outsideReviewer === undefined ? {} : { outsideReviewer }) },
+        lim,
+      );
+    expect(html(true)).toContain('<strong>Pull request #42 approved (outside reviewer)</strong>');
+    expect(html(false)).toContain('<strong>Pull request #42 approved</strong>');
+    expect(html()).toContain('<strong>Pull request #42 approved</strong>');
+  });
+
   it('renders N/A rather than +0 / -0 when a review carries no line counts', () => {
     const html = buildPullRequestTable(
       { ...pr, kind: 'review_approved', fileCount: null, additions: null, deletions: null },

@@ -292,6 +292,30 @@ describe('the rollup fixtures', () => {
   });
 });
 
+describe('a commit that reaches the listed branch through another one', () => {
+  const pushTo = (ref: string, distinct: boolean): Uint8Array<ArrayBuffer> => {
+    const raw = JSON.parse(FIXTURES['push.normal.json'] as string) as {
+      ref: string;
+      commits: Array<{ distinct: boolean }>;
+    };
+    raw.ref = `refs/heads/${ref}`;
+    for (const commit of raw.commits) commit.distinct = distinct;
+    return new TextEncoder().encode(JSON.stringify(raw));
+  };
+
+  it.each([
+    ['posts when the first branch is not listed', 'main', 0, 3],
+    ['posts only once when both are listed', 'main,develop', 3, 3],
+    ['posts only once when every branch is relayed', '**', 3, 3],
+  ])('%s', async (_name, BRANCHES, afterFirst, afterSecond) => {
+    const r = relay({ env: { BRANCHES } });
+    await r.relay(pushTo('develop', true));
+    expect(r.basecamp.calls).toHaveLength(afterFirst);
+    await r.relay(pushTo('main', false));
+    expect(r.basecamp.calls).toHaveLength(afterSecond);
+  });
+});
+
 describe('the fixtures that must post nothing', () => {
   const silent: Array<[string, Record<string, unknown>]> = [
     ['push.branch-delete.json', {}],

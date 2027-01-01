@@ -69,6 +69,7 @@ const pullRequestJob = z.object({
   additions: count.nullable(),
   deletions: count.nullable(),
   reviewId: z.number().int().positive().optional(),
+  outsideReviewer: z.boolean().optional(),
 });
 
 /**

@@ -30,6 +30,7 @@ export interface PullRequestView
     | 'deletions'
     | 'title'
     | 'htmlUrl'
+    | 'outsideReviewer'
   > {
   baseRef: string;
 }
@@ -67,7 +68,8 @@ export function buildPullRequestTable(v: PullRequestView, lim: RenderLimits): st
     pair(S.changes, changes);
 
   // The number is a payload integer, never a string, so it cannot carry markup.
-  const label = escapeHtml(`${S.pullRequest} #${v.number} ${KIND_WORD[v.kind]}`);
+  const outside = v.outsideReviewer === true ? S.prOutsideReviewer : '';
+  const label = escapeHtml(`${S.pullRequest} #${v.number} ${KIND_WORD[v.kind]}${outside}`);
   const frame = (bodyHtml: string): string => assembleDocument(rows, label, bodyHtml);
 
   const link = anchor(v.htmlUrl, S.viewPullRequest, lim.webOrigin).trim();

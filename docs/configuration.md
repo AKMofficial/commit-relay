@@ -138,11 +138,11 @@ values come from: [Basecamp setup](./basecamp-setup.md).
 | `TAGS` | no | no | *(empty)* | Tag allowlist, matched against the ref with `refs/tags/` stripped. **Empty means no tag push is ever relayed.** Tags are never matched against `BRANCHES` |
 | `REPO_ALLOWLIST` | no | no | *(empty)* | `owner/repo` globs, evaluated **before** routing. Empty accepts any correctly-signed repo and logs `warn repo_allowlist_open` once at boot. A value that lists nothing, such as `,`, is a validation error. **Case-insensitive** |
 | `SKIP_FORCED_PUSHES` | no | no | `false` | At the default, a `forced: true` push posts one rollup message labelled as a force push, never per-commit tables, because a rebase gives every commit a new SHA and SHA dedup cannot stop the double-announce. The rollup links to the new head commit and its Files row reads `N/A`: after a history rewrite the old and new tips share no commits, so a comparison or file count would cover the whole repository. Set it to `true` to post nothing at all, logged `push_skipped { reason: "forced_push" }` |
-| `SKIP_MERGE_COMMITS` | no | no | `true` | A merge commit's API diff is first-parent, i.e. the whole merged branch. With this on, a PR merge **still posts every branch commit**: only the merge commit itself is suppressed |
-| `SKIP_NON_DISTINCT` | no | no | `true` | Drops commits delivered with `distinct: false` (already announced on another ref in this repo) |
+| `SKIP_MERGE_COMMITS` | no | no | `true` | A merge commit's API diff is first-parent, i.e. the whole merged branch. With this on, a PR merge **still posts every branch commit**: only the merge commit itself is suppressed. Without line stats (no `GITHUB_TOKEN`), a merge is recognised by the subject git or GitHub generates, such as `Merge pull request #1 from ...` or `Merge branch '...'` |
+| `SKIP_NON_DISTINCT` | no | no | `true` | Drops commits delivered with `distinct: false` (already pushed on another ref in this repo), when the branch list includes `**`. With a narrower list, the earlier push may have been filtered out and never announced, so the commit posts and dedup by SHA stops a repeat |
 | `IGNORE_AUTHORS` | no | no | *(empty)* | Globs matched against `sender.login`, `commit.author.username`, and `commit.author.email`. Not defaulted to any list: that would be a hardcoded assumption. `dependabot[bot],renovate[bot]` is suggested in a comment in the example files |
 | `PR_ACTIONS` | no | no | `opened,closed,reopened,ready_for_review` | Which pull request actions post a message. Exact names from that list, not globs; anything else fails boot. `closed` covers both outcomes and renders as *merged* or *closed without merging* depending on `merged`. **Empty relays no pull request at all** |
-| `PR_REVIEWS` | no | no | `true` | Post a message when a review is submitted: approved or changes requested. The Author row names the reviewer, and `IGNORE_AUTHORS` is matched against the reviewer. A `commented` review is never relayed: it fires for every review comment. Independent of `PR_ACTIONS`, because a review is a different GitHub event |
+| `PR_REVIEWS` | no | no | `true` | Post a message when a review is submitted: approved or changes requested. The Author row names the reviewer, and `IGNORE_AUTHORS` is matched against the reviewer. On a public repository, where anyone can submit a review, one from someone GitHub does not report as an owner, member or collaborator is marked *(outside reviewer)*. GitHub may not report a member whose organization membership is private. A `commented` review is never relayed: it fires for every review comment. Independent of `PR_ACTIONS`, because a review is a different GitHub event |
 | `PR_SKIP_DRAFTS` | no | no | `true` | Suppress a draft pull request. `ready_for_review` is never suppressed by this: it is the moment the draft stops being one |
 | `MAX_COMMITS_PER_PUSH` | no | no | `15` | Per-push cap on individually rendered commits, range 1-100. Set by Cloudflare's free-plan subrequest ceiling, not by taste |
 | `SUBREQUEST_BUDGET` | no | no | `50` | Workers only: outbound calls allowed per invocation, range 0-10000000. Stats calls stop and posts defer to the queue before the platform's own `Too many subrequests` error fires. Ignored on Node; `0` disables |
@@ -174,7 +174,9 @@ and on Node, and they are what actually stops the common case:
 
 - `SKIP_NON_DISTINCT` drops the commits GitHub itself marks `distinct: false`,
   which is exactly what it marks on commits reappearing in a merge push after
-  they were already delivered on the topic branch.
+  they were already delivered on the topic branch. It applies when the branch
+  list includes `**`, the default. With a narrower list such as `main`, the topic
+  branch was never announced, so its commits post when they reach `main`.
 - `SKIP_MERGE_COMMITS` suppresses the merge commit itself, so the pull request
   message is the single announcement of the merge.
 
@@ -463,8 +465,8 @@ decision about it.
 | `branch_deleted` | `deleted: true`: the ref is gone, there is nothing to narrate |
 | `no_commits` | `commits: []` after classification, with no rollup trigger |
 | `forced_push` | `forced: true` **and** `SKIP_FORCED_PUSHES=true`. At the default `false` a forced push is **not** skipped: it posts one rollup labelled as a force push and emits no `push_skipped` at all |
-| `merge_commit` | Per-commit: `parents.length > 1` and `SKIP_MERGE_COMMITS` is on |
-| `non_distinct` | Per-commit: `distinct: false` and `SKIP_NON_DISTINCT` is on |
+| `merge_commit` | Per-commit: `parents.length > 1`, or a generated merge subject when line stats are unavailable, and `SKIP_MERGE_COMMITS` is on |
+| `non_distinct` | Per-commit: `distinct: false`, `SKIP_NON_DISTINCT` is on, and the branch list includes `**` (or the ref is a tag, or a new branch with nothing new on it) |
 | `author_ignored` | Per-commit: an `IGNORE_AUTHORS` glob matched the sender login, author username, or author email. For a pull request, the pull request author |
 | `pr_action_ignored` | The action is outside `PR_ACTIONS`, or a review arrived with `PR_REVIEWS` off, or the review state is one this version does not render. An action this version can never render (`synchronize`, `labeled`, an `edited` review, and so on) is logged at `debug` as `pull_request_action_ignored` instead and does not move `skippedTotal` |
 | `pr_draft` | A draft pull request, with `PR_SKIP_DRAFTS` on. `ready_for_review` is never suppressed by this, and neither is a review on a draft |
@@ -560,7 +562,7 @@ SKIP_MERGE_COMMITS=true
 ```
 
 Each ignored commit logs `author_ignored`; each already-announced commit logs
-`non_distinct`; the merge commit itself logs `merge_commit` while the branch commits it
+`non_distinct` (with the default `BRANCHES=**`); the merge commit itself logs `merge_commit` while the branch commits it
 merges are still posted individually.
 
 ### 7. Private repos, and a blank Changes row is unacceptable

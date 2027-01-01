@@ -54,8 +54,14 @@ export type PushDecision =
       route: RouteMatch;
     };
 
+/** The subjects git and GitHub write themselves. Anything looser, such as a bare
+ *  `Merge ` prefix, hides ordinary commits like "Merge the two config loaders"
+ *  from the room whenever line stats are unavailable. */
+const GENERATED_MERGE_SUBJECT =
+  /^Merge (?:pull request #\d+ from \S|(?:remote-tracking )?branch(?:es)? '|tag '|commit '|commit from fork$)/;
+
 function looksLikeMerge(message: string): boolean {
-  return message.startsWith('Merge ');
+  return GENERATED_MERGE_SUBJECT.test(message.split('\n', 1)[0] ?? '');
 }
 
 function ignoredAuthor(event: PushEvent, commit: NormalizedCommit, route: RouteMatch): boolean {
@@ -130,10 +136,20 @@ export function decidePush(
   // a branch with nothing new on it (cut from an existing commit) rolls up.
   const branchCreate = ref.kind === 'branch' && event.before === ZERO_SHA && event.created;
 
+  // `distinct: false` means already pushed, not already announced. With a narrower
+  // branch list the earlier push may have been filtered out, so the commit is kept
+  // and dedup by SHA stops a repeat. A tag, or a new branch with nothing new on it,
+  // names existing work either way.
+  const dropNonDistinct =
+    route.options.skipNonDistinct
+    && (ref.kind === 'tag'
+      || (branchCreate && !event.commits.some((commit) => commit.distinct))
+      || route.branches.includes('**'));
+
   const survivors: NormalizedCommit[] = [];
   const mergeCandidates = new Set<string>();
   for (const commit of event.commits) {
-    if (route.options.skipNonDistinct && !commit.distinct) {
+    if (dropNonDistinct && !commit.distinct) {
       logSkip('non_distinct', route.matchedRoute, undefined, { commit: commit.id });
       continue;
     }

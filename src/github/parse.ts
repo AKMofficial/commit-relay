@@ -218,6 +218,19 @@ export function parsePush(raw: unknown, limits: ParseLimits, log: LogFn): ParseR
  */
 type ReviewBlock = PullRequestReviewPayload['review'];
 
+const INSIDE_ASSOCIATIONS: ReadonlySet<string> = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+/** Only on a repository known to be public: on a private one, whoever can review has
+ *  been given access. An absent association is never read as an outsider. */
+function isOutsideReviewer(payload: PullRequestPayload, review: ReviewBlock): boolean {
+  const association = review.author_association;
+  return (
+    payload.repository.private === false
+    && typeof association === 'string'
+    && !INSIDE_ASSOCIATIONS.has(association)
+  );
+}
+
 function buildPullRequestEvent(
   payload: PullRequestPayload,
   review: ReviewBlock | undefined,
@@ -261,7 +274,11 @@ function buildPullRequestEvent(
       repoFullName: repo.repoFullName,
       ...(review === undefined
         ? {}
-        : { reviewState: capUnits(sanitizeText(review.state), 512), reviewId: review.id }),
+        : {
+            reviewState: capUnits(sanitizeText(review.state), 512),
+            reviewId: review.id,
+            ...(isOutsideReviewer(payload, review) ? { outsideReviewer: true } : {}),
+          }),
     },
   };
 }
