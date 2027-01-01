@@ -51,6 +51,12 @@ describe('queuedJobSchema bounds', () => {
     expect(queuedJobSchema.safeParse({ ...push, resumeAtSeq: 1e6 }).success).toBe(false);
   });
 
+  it('carries the outside-reviewer mark across the queue', () => {
+    expect(queuedJobSchema.parse({ ...pullRequest, outsideReviewer: true })).toMatchObject({
+      outsideReviewer: true,
+    });
+  });
+
   it('bounds pull request counters and ids', () => {
     expect(queuedJobSchema.safeParse(pullRequest).success).toBe(true);
     expect(queuedJobSchema.safeParse({ ...pullRequest, number: 0 }).success).toBe(false);

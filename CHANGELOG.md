@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Changed
+
+- On a public repository, a review from someone GitHub does not report as an owner,
+  member or collaborator is marked **(outside reviewer)**. Anyone can approve a pull
+  request there, and the line used to look the same as a maintainer's approval.
+
+### Fixed
+
+- With a branch list narrower than `**`, such as `BRANCHES=main`, commits pushed to
+  an unlisted branch first never posted, even when they reached a listed one. Now
+  they post at that point. If you list several branches, a commit that moves between
+  them can post again after a restart, after the 72-hour dedup window, or on Workers.
+- Without line stats (no `GITHUB_TOKEN`), any commit whose subject started with
+  `Merge ` was taken for a merge and never posted. Only the subjects git and GitHub
+  generate for a merge count now.
+
 ## [0.3.0] - 2027-01-01
 
 ### Security

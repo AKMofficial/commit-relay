@@ -42,6 +42,7 @@ export interface PullRequestEvent {
   /** Review events only. */
   reviewState?: string;
   reviewId?: number;
+  outsideReviewer?: boolean;
 }
 
 /** The 24 consumed paths and nothing else, sanitized and truncated at ingest. */
@@ -186,6 +187,9 @@ export interface PullRequestJob extends JobBase {
   deletions: number | null;
   /** Review events only, where it is the dedup identity. */
   reviewId?: number;
+  /** True when GitHub reports no owner, member or collaborator role for the
+   *  reviewer of a public repository, where anyone can submit an approval. */
+  outsideReviewer?: boolean;
 }
 
 export type RelayJob = PushJob | PullRequestJob;

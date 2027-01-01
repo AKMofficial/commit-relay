@@ -143,7 +143,7 @@ export function promote(
   if (job === undefined) return;
 
   // When stats ran, `parentsCount` is authoritative; otherwise the ingest-time
-  // `Merge branch` prefix hint applies.
+  // hint applies: a subject git or GitHub generates for a merge.
   const isMerge =
     job.parentsCount !== undefined
       ? job.parentsCount > 1

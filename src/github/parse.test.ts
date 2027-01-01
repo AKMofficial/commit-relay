@@ -450,4 +450,23 @@ describe('parsePullRequestReview', () => {
     expect(event.additions).toBe(null);
     expect(event.deletions).toBe(null);
   });
+
+  it.each([
+    ['NONE', false, true],
+    ['CONTRIBUTOR', false, true],
+    ['MEMBER', false, undefined],
+    ['OWNER', false, undefined],
+    ['COLLABORATOR', false, undefined],
+    ['NONE', true, undefined],
+    [undefined, false, undefined],
+    ['NONE', undefined, undefined],
+  ])('association %s on a repository with private=%s: outsideReviewer %s', (association, isPrivate, expected) => {
+    const raw = JSON.parse(reviewApprovedRaw) as {
+      review: Record<string, unknown>;
+      repository: Record<string, unknown>;
+    };
+    raw.review['author_association'] = association;
+    raw.repository['private'] = isPrivate;
+    expect(okPr(runPr(raw, { review: true }).result).outsideReviewer).toBe(expected);
+  });
 });

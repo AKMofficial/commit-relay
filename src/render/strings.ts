@@ -28,4 +28,5 @@ export const S = {
   prReadyForReview: 'ready for review',
   prReviewApproved: 'approved',
   prReviewChangesRequested: 'changes requested',
+  prOutsideReviewer: ' (outside reviewer)',
 } as const;

@@ -239,6 +239,7 @@ function buildPullRequestJob(
     additions: event.additions,
     deletions: event.deletions,
     ...(event.reviewId === undefined ? {} : { reviewId: event.reviewId }),
+    ...(event.outsideReviewer === true ? { outsideReviewer: true } : {}),
     target: decision.route.target,
     options: decision.route.options,
   };

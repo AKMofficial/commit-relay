@@ -29,6 +29,7 @@ const repository = z.object({
   name: z.string(),
   html_url: z.string(),
   owner: z.object({ login: z.string() }),
+  private: z.boolean().nullish(),
 });
 
 /** A 40-hex SHA-1 or 64-hex SHA-256 object id. */
@@ -85,6 +86,8 @@ export const pullRequestReviewPayload = pullRequestPayload.extend({
     state: z.string(),
     html_url: z.string(),
     user: z.object({ login: z.string() }),
+    /** The reviewer's relation to the repository: a hint, not an exact permission. */
+    author_association: z.string().nullish(),
   }),
 });
 

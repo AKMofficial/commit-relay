@@ -113,8 +113,13 @@ Documented, not fixed. Each is a deliberate decision.
   filter match author fields that the pusher controls.
 - **The author row trusts GitHub's email-to-username mapping.** A commit shows whoever
   GitHub links the commit email to; it is not a signature check.
-- **A merge commit can post when line stats are unavailable.** Merge detection falls back
-  to the payload hint only in that case.
+- **Merge detection is a guess when line stats are unavailable.** It then goes by the commit
+  subject, which the author controls: a merge with a custom subject posts, and a commit
+  that copies a generated merge subject does not. Set `GITHUB_TOKEN`, or
+  `SKIP_MERGE_COMMITS=false`, where that matters.
+- **"(outside reviewer)" is a hint.** It reflects the association GitHub reports, which does
+  not prove write access and may miss private organization membership. Branch protection
+  decides what an approval is worth.
 - **A blank `REPO_ALLOWLIST=` accepts any correctly signed repository.** Boot logs
   `warn repo_allowlist_open`; set it for any multi-tenant deployment.
 
