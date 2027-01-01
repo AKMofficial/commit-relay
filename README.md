@@ -50,7 +50,7 @@ docker run -d --name commit-relay -p 3000:3000 --restart unless-stopped \
   -e BASECAMP_LINES_URL="<your chatbot URL>" \
   -e GITHUB_WEBHOOK_SECRET="<your secret>" \
   -e GITHUB_TOKEN="<your token, or leave this line out>" \
-  ghcr.io/akmofficial/commit-relay:0.2
+  ghcr.io/akmofficial/commit-relay:0.3
 ```
 
 Railway, Fly.io and safer Docker settings are in [Node and Docker](docs/node-setup.md).
