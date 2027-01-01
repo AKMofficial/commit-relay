@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FIXTURES, createRelay, loadFixture, type Relay } from './harness.ts';
 
-/** Every row of the 17.4 fixture catalogue, driven through the two mocks:
+/** Every row of the fixture catalogue, driven through the two mocks:
  *  status, Basecamp call count, order and exact bodies. */
 
 const encoder = new TextEncoder();
@@ -26,7 +26,7 @@ function commitsOf(name: string): Array<{ id: string; message: string }> {
 }
 
 /** A fixture re-serialized with one field changed. Never committed: the two-ref
- *  dedup case needs the identical commits under a second ref (17.4 note). */
+ *  dedup case needs the identical commits under a second ref. */
 function mutated(name: string, over: Record<string, unknown>): Uint8Array<ArrayBuffer> {
   const parsed = JSON.parse(FIXTURES[name] as string) as Record<string, unknown>;
   return encoder.encode(JSON.stringify({ ...parsed, ...over }));
@@ -109,7 +109,7 @@ describe('push.normal.json, 3 commits on an allowed branch', () => {
     expect(r.basecamp.calls).toHaveLength(3);
     expect(r.basecamp.maxInFlight).toBe(1);
 
-    // Literal, from 8.1: the trailing `<br>\n` inside the last cell of every row
+    // Literal, from the golden commit table: the trailing `<br>\n` inside the last cell of every row
     // is load-bearing and a builder could hide its loss.
     expect(r.basecamp.contents()[0]).toBe(
       '<div dir="ltr"><table dir="ltr" cellpadding="4">\n' +
@@ -286,7 +286,7 @@ describe('the rollup fixtures', () => {
         compare: 'https://github.com/your-org/your-repo/compare/da2933c8e6cd...08bb95241b07',
       }),
     );
-    // The rollup carries no count of any kind (9.8); the 30 in the head
+    // The rollup carries no count of any kind; the 30 in the head
     // commit's own subject is the only one allowed.
     expect(r.basecamp.contents()[0]?.replace('Batch import step 30', '')).not.toMatch(/\b30\b/);
   });
@@ -319,7 +319,7 @@ describe('the fixtures that must post nothing', () => {
     const r = relay();
 
     // `head_commit: null` with `commits: []`: the assertion is that nothing
-    // throws on the way to the 202 (17.4).
+    // throws on the way to the 202.
     await expect(r.relay(loadFixture('push.branch-delete.json'))).resolves.toMatchObject({
       status: 202,
     });
@@ -399,7 +399,7 @@ describe('the fixtures that reach the renderer', () => {
     );
     expect(withoutTags).not.toContain('<');
     expect(html).toContain('&lt;/td&gt;&lt;/tr&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
-    // The author name is payload-derived too, and is the spoofing vector 11.1
+    // The author name is payload-derived too, and is the spoofing vector the threat model
     // names alongside the message.
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });

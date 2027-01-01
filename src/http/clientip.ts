@@ -1,4 +1,4 @@
-/** The result is never used for authorization (11.1). */
+/** The result is never used for authorization. */
 
 import { NOISE_LOG_WINDOW_MS, throttled } from '../obs/log.ts';
 import type { LogFn } from '../obs/log.ts';
@@ -58,7 +58,7 @@ export function resolveClientIp(headers: Headers, options: ClientIpOptions): str
 
   if (options.target === 'workers') {
     // The edge sets CF-Connecting-IP and a client cannot forge it, so
-    // X-Forwarded-For is never consulted on this target (11.1).
+    // X-Forwarded-For is never consulted on this target.
     return headers.get('cf-connecting-ip')?.trim() || socket || UNKNOWN;
   }
 

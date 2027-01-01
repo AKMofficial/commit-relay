@@ -15,7 +15,7 @@ import { parseLinesUrl } from './lines-url.ts';
 import { compileGlob } from './glob.ts';
 import pkg from '../../package.json' with { type: 'json' };
 
-/** Names the received type in the worked example's words (7.2). */
+/** Names the received type in the worked example's words. */
 function describeInput(input: unknown): string {
   if (input === null) return 'null';
   if (Array.isArray(input)) return 'an array';
@@ -130,7 +130,7 @@ export type Route = z.infer<typeof route>;
 export type Target = z.infer<typeof target>;
 
 /** Refused for every secret-bearing field regardless of NODE_ENV: copying the
- *  development block into production is the most common self-host mistake (11.2). */
+ *  development block into production is the most common self-host mistake. */
 const PUBLISHED_LITERAL_SOURCES: Readonly<Record<string, string>> = {
   'dev-secret-do-not-use-in-production': "this repository's documentation",
   'replace-me-with-openssl-rand-hex-32': '.env.example and .dev.vars.example',
@@ -155,7 +155,7 @@ function publishedLiteralMessage(literal: string): string {
   return `must not be a value published in this repository. "${literal}" appears in ${where} and is public.`;
 }
 
-/** Printable ASCII only: no whitespace or control characters (11.2). */
+/** Printable ASCII only: no whitespace or control characters. */
 const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 const PRINTABLE_ASCII_MESSAGE = 'must not contain whitespace or control characters.';
 
@@ -242,7 +242,7 @@ function urlBase(fallback: string) {
 }
 
 /** GITHUB_WEB_ORIGIN is the sole allowlist `safeUrl()` checks rendered hrefs
- *  against, and safeUrl requires the https: scheme (9.4), so an http origin here
+ *  against, and safeUrl requires the https: scheme, so an http origin here
  *  would allowlist links the renderer then refuses. */
 function httpsOrigin(fallback: string) {
   return z
@@ -396,7 +396,7 @@ const TARGET_FIELD_NAMES = {
 } as const;
 
 /** A `GITHUB_TOKEN_*` variable no route references resolves nothing, so the boot
- *  summary and the REQUIRE_LINE_STATS check must both ignore it (7.3). */
+ *  summary and the REQUIRE_LINE_STATS check must both ignore it. */
 export function resolvedTokenNames(source: EnvSource, cfg: Partial<Config>): string[] {
   const names = cfg.GITHUB_TOKEN === undefined ? [] : ['GITHUB_TOKEN'];
   for (const r of cfg.ROUTES?.routes ?? []) {
@@ -411,7 +411,7 @@ export interface CrossFieldIssue {
 }
 
 /** Fields that failed their own validation are simply absent, so one missing key
- *  cannot hide the next - reporting one per redeploy is the anti-pattern 7.2 rejects. */
+ *  cannot hide the next - reporting one per redeploy is the anti-pattern this avoids. */
 export function lenientConfig(values: Record<string, unknown>): Partial<Config> {
   const out: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(configObject.shape)) {
@@ -422,11 +422,11 @@ export function lenientConfig(values: Record<string, unknown>): Partial<Config> 
     const salvaged = salvageRoutes(values['ROUTES']);
     if (salvaged !== undefined) out['ROUTES'] = salvaged;
   }
-  return out as Partial<Config>;
+  return out;
 }
 
 /** One malformed route must not delete every other route from the view: a mistake
- *  in route 1 would otherwise hide an unset variable named by route 2 (7.2). */
+ *  in route 1 would otherwise hide an unset variable named by route 2. */
 function salvageRoutes(value: unknown): RoutesDocument | undefined {
   let raw: unknown = value;
   if (typeof raw === 'string') {
@@ -468,7 +468,7 @@ interface NamedSecret {
   kind: NamedSecretKind;
 }
 
-/** A standalone function, not the `superRefine` of 7.5: zod stops running a
+/** A standalone function, not a `superRefine`: zod stops running a
  *  refinement once a field it reads fails, reporting one missing key per redeploy. */
 export function crossFieldIssues(source: EnvSource, cfg: Partial<Config>): CrossFieldIssue[] {
   const issues: CrossFieldIssue[] = [];
@@ -516,7 +516,7 @@ export function crossFieldIssues(source: EnvSource, cfg: Partial<Config>): Cross
   for (const { name, where, kind } of named) {
     // BASECAMP_CHATBOT_KEY may have been resolved out of BASECAMP_LINES_URL, in
     // which case it is set as far as the config is concerned but absent from the
-    // raw environment - the two documented forms have to combine (7.3).
+    // raw environment - the two documented forms have to combine.
     const value =
       readValue(source, name) ??
       (kind === 'chatbotKey' && name === 'BASECAMP_CHATBOT_KEY' ? cfg.BASECAMP_CHATBOT_KEY : undefined);
@@ -529,7 +529,7 @@ export function crossFieldIssues(source: EnvSource, cfg: Partial<Config>): Cross
     }
     // A route's own secret is subject to the same policy as the global one it
     // stands in for; otherwise webhookSecretEnv is a way around the 32-character
-    // floor and the denylist (11.2).
+    // floor and the denylist.
     for (const issue of NAMED_SECRET_VALUE[kind].safeParse(value).error?.issues ?? []) {
       issues.push({ path: name, message: issue.message });
     }

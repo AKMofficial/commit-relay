@@ -127,7 +127,7 @@ describe('the queue handler on a Basecamp 429', () => {
     };
     const { batch: b, message } = batch(prQueued(), 1);
 
-    await worker.queue(b as QueueBatch, env as unknown as QueueEnv);
+    await worker.queue(b as QueueBatch, env);
 
     expect(basecamp.requests).toBe(1);
     expect(message.acks).toBe(1);

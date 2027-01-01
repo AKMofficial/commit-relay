@@ -1,6 +1,6 @@
 {
   "secret": "It's a Secret to Everybody",
-  "note": "Body is an array of byte values so no re-serialisation can corrupt it (15.2).",
+  "note": "Body is an array of byte values so no re-serialisation can corrupt it.",
   "vectors": [
     {
       "note": "13 bytes, no trailing newline",

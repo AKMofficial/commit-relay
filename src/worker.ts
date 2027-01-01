@@ -40,7 +40,7 @@ const metrics = createMetrics();
 const startedAt = Date.now();
 setHealthDeps({ metrics, target: 'workers', startedAt });
 
-// 7.2: exactly one info line on success and the numbered list once on failure.
+// Exactly one info line on success and the numbered list once on failure.
 // Workers cannot log at boot, so "once" is keyed on the isolate instead.
 let configLogged: Config | null = null;
 let configInvalidLogged = false;
@@ -100,10 +100,10 @@ const unsetTier: AsyncTier = {
   },
 };
 
-// Deviation from 4.4's seam: both constructors take a Deps argument more, since
+// Deviation from the queue seam: both constructors take a Deps argument more, since
 // every log line must travel through Deps; the runtime selection rule is unchanged.
 // Bindings are unreachable at module scope, so the isolate's first invocation is
-// the earliest their absence is observable (13.1 row 14).
+// the earliest their absence is observable.
 let bindingAbsentLogged = false;
 
 setAppContext({
@@ -111,7 +111,7 @@ setAppContext({
     // `fetch` already reported this config; the memoized loader makes the
     // re-read free. The webhook never reaches a tier with an invalid config:
     // gate 1 answered 503 first, so the null branch only keeps the resolver total.
-    const loaded = tryGetConfig(env as Env);
+    const loaded = tryGetConfig(env);
     if (!loaded.ok) return unsetTier;
     const cfg = loaded.config;
     const { deps } = contextFor(cfg, env);
@@ -138,7 +138,7 @@ export default {
     const config = reportConfig(tryGetConfig(env), env);
     if (!config.ok) {
       // getConfig runs before the HMAC check, so a misconfigured Worker never
-      // spends CPU verifying signatures it cannot act on (7.2).
+      // spends CPU verifying signatures it cannot act on.
       const path = pathnameOf(request.url);
       const webhookPath = webhookPathFromEnv(env);
       if (request.method === 'POST' && path === webhookPath) {
@@ -205,7 +205,7 @@ export default {
       const full: RelayJob = { ...job, target: match.target, options: match.options };
 
       // An exception is deliberately NOT caught: an unacked message is
-      // redelivered up to max_retries and then dead-lettered (13.1 row 28).
+      // redelivered up to max_retries and then dead-lettered.
       const outcome = await consumeJob(full, withSubrequestBudget(deps, loaded.config.SUBREQUEST_BUDGET), {
         attempt: message.attempts,
         dedup,
@@ -221,7 +221,7 @@ export default {
 
       if (isDeferred(outcome)) {
         // The service pacing us correctly, not an error: the push is re-queued from
-        // the next unposted seq instead of an invocation being held asleep (13.1 row 22).
+        // the next unposted seq instead of an invocation being held asleep.
         // A retry() would resend the same body and restart from seq 0.
         const deferrals = (job.deferrals ?? 0) + 1;
         if (deferrals > MAX_DEFERRALS) {

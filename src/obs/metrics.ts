@@ -24,7 +24,7 @@ export interface Metrics {
   set(name: MetricGauge, value: number): void;
   snapshot(): Record<MetricName, number>;
   /** Returns whether this is the first drop of the current window, so the caller
-   *  emits one `error jobs_dropped` per window, not one per drop (7.3). */
+   *  emits one `error jobs_dropped` per window, not one per drop. */
   noteDrop(now: number): boolean;
   /** Drops recorded inside the window the last `noteDrop` opened. */
   dropsInWindow(now: number): number;
@@ -54,7 +54,7 @@ const GAUGES: readonly MetricGauge[] = [
 ];
 
 export interface MetricsStore extends Metrics {
-  /** Answers the `recent_drops` row of the /healthz table (14.4). */
+  /** Answers the `recent_drops` row of the /healthz table. */
   recentDrops(windowMs: number, now: number): boolean;
   /** Workers build the store before any config exists; the first valid config sets the window. */
   setDropWindow(ms: number): void;

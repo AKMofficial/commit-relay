@@ -1,11 +1,11 @@
 /** Every binding arrives as a string, so every numeric and boolean field is
- *  coerced explicitly here rather than by an implicit `Number()` downstream (7.1). */
+ *  coerced explicitly here rather than by an implicit `Number()` downstream. */
 
 import { parseLinesUrl } from './lines-url.ts';
 
 export type EnvSource = Record<string, string | undefined>;
 
-/** The 32-character floor on GITHUB_WEBHOOK_SECRET (11.2). A config-boot rule
+/** The 32-character floor on GITHUB_WEBHOOK_SECRET. A config-boot rule
  *  only: `src/security/hmac.ts` enforces no policy at all. */
 export const SECRET_MIN_LENGTH = 32;
 
@@ -93,7 +93,7 @@ const RAW_KEYS = new Set([
   'LOG_PAYLOADS',
 ]);
 
-/** Every variable the schema knows about, in the order of the 7.3 tables. The
+/** Every variable the schema knows about, in a fixed order. The
  *  example files are asserted against exactly this list. */
 export const CONFIG_KEYS = [
   'BASECAMP_LINES_URL',
@@ -158,7 +158,7 @@ const SUFFIXED_PREFIXES = [
   'BASECAMP_CHATBOT_KEY_',
 ] as const;
 
-/** The `<SUFFIX>` families of 7.3, which a route target references by name. */
+/** The `<SUFFIX>` families, which a route target references by name. */
 export function suffixedSecretNames(source: EnvSource): string[] {
   return Object.keys(source)
     .filter((key) => SUFFIXED_PREFIXES.some((prefix) => key.startsWith(prefix)))

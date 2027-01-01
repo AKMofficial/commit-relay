@@ -1,5 +1,5 @@
-/** Gates 0-10 of 9.3, in order. Nothing above the trust boundary parses,
- *  allocates per commit, or fetches before verify resolves true (11.1). */
+/** The webhook gates 0-10, in order. Nothing above the trust boundary parses,
+ *  allocates per commit, or fetches before verify resolves true. */
 
 import { readValue } from '../config/env.ts';
 import { tryGetConfig, type LoadOptions } from '../config/load.ts';
@@ -45,7 +45,7 @@ const DELIVERY_ID = /^[0-9a-fA-F-]{1,64}$/;
 
 
 /** The collapse map is keyed on attacker-chosen data in the pre-auth path, so it
- *  is bounded exactly like the dedup maps of 11.1. */
+ *  is bounded exactly like the dedup maps. */
 const AUTH_MAX_KEYS = 10_000;
 
 const CONTENT_TYPE_HINT =
@@ -87,7 +87,7 @@ export interface WebhookOptions {
 
 /** Gates 0 and 1. `app.ts` runs this ahead of `hono/body-limit`, which buffers a
  *  chunked body whole before the handler is reached; gate 1 must stay in front
- *  of that allocation (9.3, 11.1). */
+ *  of that allocation. */
 export type PreflightResult =
   | { response: Response; cfg: null }
   | {
@@ -103,12 +103,12 @@ export type PreflightResult =
 
 export interface WebhookHandler {
   (request: Request, env: EnvSource, pre?: PreflightResult, ctx?: unknown): Promise<Response>;
-  preflight(request: Request, env: EnvSource): Promise<PreflightResult>;
+  preflight(request: Request, env: EnvSource): PreflightResult;
 }
 
 /** One candidate secret. `envName` is null for the global secret and names the
  *  route's `webhookSecretEnv` otherwise; it is what the post-parse route check
- *  compares against (11.1, "cross-repo forgery with a shared secret"). */
+ *  compares against, so a shared secret cannot forge another repo's deliveries. */
 export interface WebhookSecret {
   envName: string | null;
   secret: string;
@@ -258,7 +258,7 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
     secrets: WebhookSecret[];
   } | null = null;
 
-  /** Repeated auth failures collapse to one line per hour (14.2), keyed on the
+  /** Repeated auth failures collapse to one line per hour, keyed on the
    *  repo where known and otherwise the IP, the only thing knowable pre-auth. */
   function shouldLogAuthFailure(ip: string, at: number): boolean {
     const last = authLoggedAt.get(ip);
@@ -278,7 +278,7 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
     return true;
   }
 
-  async function preflight(request: Request, env: EnvSource): Promise<PreflightResult> {
+  function preflight(request: Request, env: EnvSource): PreflightResult {
     const path = pathnameOf(request.url);
     if (path === null) {
       return { response: empty(400), cfg: null };
@@ -361,7 +361,7 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
     pre?: PreflightResult,
     ctx?: unknown,
   ): Promise<Response> {
-    const gate01 = pre ?? (await preflight(request, env));
+    const gate01 = pre ?? preflight(request, env);
     if (gate01.response !== null) return gate01.response;
     const { cfg, log, ip, creditRateLimit, routing, secrets } = gate01;
 
@@ -398,7 +398,7 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
 
     // ---- gate 4: signature ----
     // Verified against every configured secret, recording which matched; with no
-    // per-route secret there is one candidate and one verify call (11.1).
+    // per-route secret there is one candidate and one verify call.
     const header = request.headers.get('x-hub-signature-256');
     const matchedEnvNames = new Set<string | null>();
     for (const candidate of secrets) {
@@ -461,12 +461,12 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
     }
 
     // Guarded rather than left to the logger's own gate, so a 25 MB body is
-    // not decoded a second time on every delivery just to be discarded (14.2).
+    // not decoded a second time on every delivery just to be discarded.
     if (payloadsEnabled(cfg)) {
       log('trace', 'payload_received', { deliveryId, bytes: raw.byteLength, body: text });
     }
 
-    // ---- gate 9: shape. Lenient by design: only the paths of 9.4. ----
+    // ---- gate 9: shape. Lenient by design: only the paths the relay reads. ----
     const parseLimits = {
       commitBodyMaxChars: cfg.COMMIT_BODY_MAX_CHARS,
       deliveryId: deliveryId ?? undefined,
@@ -496,7 +496,7 @@ export function createWebhookHandler(options: WebhookOptions): WebhookHandler {
       log,
       deliveryId: deliveryId ?? '',
       // Read per request from the registered store, so `skippedTotal` moves
-      // exactly as /health/detail reports it (14.5).
+      // exactly as /health/detail reports it.
       metrics: healthDeps().metrics,
     };
 

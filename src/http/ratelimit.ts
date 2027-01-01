@@ -1,4 +1,4 @@
-/** Gate #1 of 9.3: a per-IP bucket plus a global bucket at a hundred times its size,
+/** Webhook gate 1: a per-IP bucket plus a global bucket at a hundred times its size,
  *  so spoofing a fresh key per request cannot escape a ceiling.
  *
  *  The global bucket is split by signature SHAPE, which only separates well-formed

@@ -16,7 +16,7 @@ services:
         hard: 65536
     # docker stop defaults to a 10 s grace period, which is shorter than
     # SHUTDOWN_DRAIN_MS (20 s): SIGKILL would land mid-drain and the queue
-    # would be lost silently on every `compose up` (16.2.3).
+    # would be lost silently on every `compose up`.
     stop_grace_period: 30s
     # Application files are root-owned and the process runs as node, so a
     # compromised runtime cannot rewrite dist/. /tmp is the only writable path.

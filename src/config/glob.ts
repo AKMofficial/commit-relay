@@ -1,4 +1,4 @@
-/** Segment-wise glob matching (7.6). No regex translation: two nested single-star
+/** Segment-wise glob matching. No regex translation: two nested single-star
  *  loops are linear in the subject and cannot backtrack exponentially like `.*`. */
 
 import { subjectTooLong } from '../core/bytes.ts';

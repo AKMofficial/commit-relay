@@ -1,5 +1,5 @@
 /** Never throws: 401, 403, 404, rate limits, 5xx, timeout, oversized body and an
- *  unexpected shape all resolve to `stats: null` plus one `warn` (9.5, rows 15-21). */
+ *  unexpected shape all resolve to `stats: null` plus one `warn`. */
 
 import type { Deps } from '../runtime/deps.ts';
 import { readCapped } from '../core/bytes.ts';
@@ -23,7 +23,7 @@ export interface StatsRequest {
 }
 
 /** `pauseMs` is set only when GitHub asked for a wait; the enricher pauses on it
- *  instead of retrying immediately (9.7). */
+ *  instead of retrying immediately. */
 export interface StatsOutcome {
   stats: CommitStats | null;
   pauseMs?: number;
@@ -225,7 +225,7 @@ async function run(req: StatsRequest, deps: StatsDeps): Promise<StatsOutcome> {
             : 'the token was rejected',
       });
       // A revoked token (secret scanning, an admin) otherwise shows only as N/A,
-      // so it gets one operator-level line per repo per hour (14.2).
+      // so it gets one operator-level line per repo per hour.
       if (res.status === 401 && req.token && throttled(`github_token:${req.owner}/${req.repo}`, AUTH_LOG_WINDOW_MS, deps.now())) {
         deps.log('error', 'github_token_rejected', { ...base, repo: `${req.owner}/${req.repo}` });
       }

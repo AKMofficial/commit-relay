@@ -1,4 +1,4 @@
-/** Token isolation (9.6, 11.1): a route naming its own variable never falls back
+/** Token isolation: a route naming its own variable never falls back
  *  to the global one, because falling back defeats the isolation it provides. */
 
 export type StatsMode = 'on' | 'off';
@@ -12,7 +12,7 @@ export function resolveStatsMode(setting: 'auto' | 'on' | 'off', tokenPresent: b
 }
 
 /** True when REQUIRE_LINE_STATS is set but stats would silently be off, which
- *  is the boot failure that flag exists to produce (9.5). */
+ *  is the boot failure that flag exists to produce. */
 export function requireLineStatsViolated(
   requireLineStats: boolean,
   setting: 'auto' | 'on' | 'off',

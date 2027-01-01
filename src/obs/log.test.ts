@@ -119,7 +119,7 @@ describe('createLogger', () => {
     });
   });
 
-  it('shortens a full 40-hex sha to the seven-character id (14.1)', () => {
+  it('shortens a full 40-hex sha to the seven-character id', () => {
     const lines = capture(() => {
       const log = createLogger({ level: 'info', target: 'node', now: () => 0 });
       log('info', 'commit_duplicate_skipped', {
@@ -190,7 +190,7 @@ describe('createLogger', () => {
 });
 
 describe('the delivery field', () => {
-  it('emits the job field deliveryId under the 14.1 name', () => {
+  it('emits the job field deliveryId under its log name', () => {
     const lines = capture(() => {
       const log = createLogger({ level: 'info', target: 'workers' });
       log('info', 'message_posted', { deliveryId: '6f1a0000-0000-0000-0000-000000000000', seq: 0 });

@@ -62,7 +62,7 @@ export async function enrichPush(
 
   const cancelled = (): boolean => stopped || options.cancel?.aborted === true;
 
-  // Stats are optional, the POSTs are not: reserve one call per commit plus a rollup (12.3).
+  // Stats are optional, the POSTs are not: reserve one call per commit plus a rollup.
   const postReserve = seq.jobs.length + 1;
   const statsAffordable = (): boolean => deps.subrequests.remaining() > postReserve;
 
@@ -130,7 +130,7 @@ export async function enrichPush(
 }
 
 /** `markReady` refuses a job that is no longer pending, so a late resolution is
- *  discarded here rather than resurrecting a force-promoted job (row 20). */
+ *  discarded here rather than resurrecting a force-promoted job. */
 export function promote(
   push: PushJob,
   seq: Sequence,
@@ -143,7 +143,7 @@ export function promote(
   if (job === undefined) return;
 
   // When stats ran, `parentsCount` is authoritative; otherwise the ingest-time
-  // `Merge branch` prefix hint applies (9.8).
+  // `Merge branch` prefix hint applies.
   const isMerge =
     job.parentsCount !== undefined
       ? job.parentsCount > 1

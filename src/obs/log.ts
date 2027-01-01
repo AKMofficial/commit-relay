@@ -6,7 +6,7 @@ export type LogFn = (
   fields?: Record<string, unknown>,
 ) => void;
 import { redactText } from '../security/redact.ts';
-// The `ver` field is the package version (14.1); read it from the manifest so
+// The `ver` field is the package version; read it from the manifest so
 // the two cannot drift on a version bump.
 import pkg from '../../package.json' with { type: 'json' };
 
@@ -27,19 +27,19 @@ const VERSION: string = pkg.version;
 export interface LoggerOptions {
   level: LogLevel;
   target: Target;
-  /** Full payloads are trace-level AND gated on LOG_PAYLOADS (14.2). */
+  /** Full payloads are trace-level AND gated on LOG_PAYLOADS. */
   payloads?: boolean;
   version?: string;
   now?: () => number;
 }
 
-/** 14.1 names the GitHub delivery GUID `delivery` while call sites carry
+/** The log schema names the GitHub delivery GUID `delivery` while call sites carry
  *  `deliveryId`, so log.ts, which owns the field names, normalises it. */
 const RENAMED: Record<string, string> = { deliveryId: 'delivery' };
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
-/** 14.1 logs the short id. Normalising here, where the field names are already
+/** Logs carry the short id. Normalising here, where the field names are already
  *  owned, keeps every `sha:` call site from having to remember `.slice(0, 7)`. */
 function normalize(name: string, value: unknown): unknown {
   if (name !== 'sha' || typeof value !== 'string') return value;
@@ -53,7 +53,7 @@ export function parseLevel(value: string | undefined, fallback: LogLevel = 'info
 
 /**
  * `t lvl evt svc ver tgt` are written first, so a truncated line still
- * identifies itself (14.1).
+ * identifies itself.
  */
 export function createLogger(options: LoggerOptions): LogFn {
   const threshold = ORDER[options.level];
@@ -93,7 +93,7 @@ export function createLogger(options: LoggerOptions): LogFn {
     }
 
     // Redaction runs on the serialized line, so it cannot be bypassed by
-    // choosing an unusual field name (11.3).
+    // choosing an unusual field name.
     console.log(redactText(serialized));
   };
 }
@@ -103,14 +103,14 @@ export const THROTTLE_MAX_KEYS = 10_000;
 
 /** Pre-auth and overload lines, which a caller can trigger at request rate. */
 export const NOISE_LOG_WINDOW_MS = 60_000;
-/** Credential failures, once per repo per hour (14.2). */
+/** Credential failures, once per repo per hour. */
 export const AUTH_LOG_WINDOW_MS = 3_600_000;
 
 const lastEmitted = new Map<string, number>();
 
 /**
  * True at most once per key per window, so repeated authentication failures
- * collapse to once per repo per hour rather than once per commit (14.2).
+ * collapse to once per repo per hour rather than once per commit.
  */
 export function throttled(key: string, windowMs: number, now: number): boolean {
   const previous = lastEmitted.get(key);
@@ -135,7 +135,7 @@ export interface PayloadLoggingConfig {
 }
 
 /** The single wording of the boot warning, so the config loader's warning list
- *  and warnPayloadLogging cannot drift apart (7.3, 14.2). */
+ *  and warnPayloadLogging cannot drift apart. */
 export function payloadLoggingFields(cfg: PayloadLoggingConfig): Record<string, unknown> {
   return {
     level: cfg.LOG_LEVEL,
@@ -151,7 +151,7 @@ export function warnPayloadLogging(cfg: PayloadLoggingConfig, log: LogFn): void 
 }
 
 /** True only for trace + LOG_PAYLOADS, so a call site can skip building an
- *  expensive trace field rather than hand it to a gate that discards it (14.2). */
+ *  expensive trace field rather than hand it to a gate that discards it. */
 export function payloadsEnabled(cfg: PayloadLoggingConfig): boolean {
   return cfg.LOG_PAYLOADS && parseLevel(cfg.LOG_LEVEL) === 'trace';
 }

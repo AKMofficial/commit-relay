@@ -1,5 +1,5 @@
 // Applied to EVERY payload-derived string - commit message, author name,
-// repository name, branch - not just the message (8.2, 12.1).
+// repository name, branch - not just the message.
 
 /** Cc (controls except LF, which normalize already preserved), Cf (format characters
  *  including bidi, zero-width and the tag block), every default-ignorable code point

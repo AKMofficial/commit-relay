@@ -1,9 +1,9 @@
-/** Lenient by design (9.4): a strict payload schema would 422 every self-hosted
+/** Lenient by design: a strict payload schema would 422 every self-hosted
  *  install simultaneously the day GitHub adds a field. */
 
 import { z } from 'zod';
 
-/** GitHub's documented push cap; enforced as a hard schema limit (9.4). */
+/** GitHub's documented push cap; enforced as a hard schema limit. */
 export const COMMITS_ARRAY_CAP = 2048;
 
 const commitAuthor = z.object({

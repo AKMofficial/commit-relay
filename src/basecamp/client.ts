@@ -30,7 +30,7 @@ export function linesUrl(t: BasecampTarget): string {
 /**
  * Rebuilt from `{status, statusText}`, never wrapped around the original: `fetch`
  * failures carry the request URL in their `cause` chain and the app host answers
- * with a whole HTML error page (11.1). `RelayError` redacts at construction.
+ * with a whole HTML error page. `RelayError` redacts at construction.
  */
 export function sanitizeBasecampError(status: number, statusText?: string): RelayError {
   const suffix = statusText === undefined || statusText === '' ? '' : ` ${statusText}`;
@@ -108,12 +108,12 @@ export async function postLine(
       const row = timedOut ? TIMEOUT : NETWORK;
       const reason = timedOut ? 'timeout' : 'network';
       const d = backoffMs(attempt);
-      // A timeout may have landed, so row 26 allows exactly one retry, then stops.
+      // The timed-out post may still have landed, so it gets exactly one retry, then stops.
       if (timedOut && timeoutUsed) {
         deps.log('error', 'basecamp_post_failed', { url: redactedUrl, reason, attempts: attempt + 1 });
         return { ok: false, fatal: true, status: 0, reason: 'network', pacingMs: cfg.minIntervalMs };
       }
-      // A connect error never reached Basecamp, so exhaustion defers like 5xx (row 23).
+      // A connect error never reached Basecamp, so exhaustion defers like 5xx.
       if (!errorBudget.spend(d)) {
         lastReason = reason;
         break;
@@ -174,7 +174,7 @@ export async function postLine(
 
     if (fatal || res.status === 406 || res.status === 408) {
       const inactive = res.headers.get('reason') === 'Account Inactive';
-      // 401 is the one row of 10.2 that names its own event; 406/408 land here only
+      // 401 is the one row of the status table that names its own event; 406/408 land here only
       // once their single retry is spent, where the classified row still says retry.
       const evt = fatal ? row.evt : 'basecamp_post_fatal';
       deps.log('error', evt, {

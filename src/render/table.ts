@@ -17,7 +17,7 @@ export interface RenderLimits {
 }
 
 /**
- * Build-time switch, not a runtime knob (8.6). `colspan` is observed-working but
+ * Build-time switch, not a runtime knob. `colspan` is observed-working but
  * undocumented, and a stripped attribute still returns 201, so there is no signal
  * to key a config option on. Flip this to false to promote the two full-width
  * elements to block-level siblings outside the table.
@@ -25,7 +25,7 @@ export interface RenderLimits {
 export const USE_COLSPAN = true;
 
 /** Thrown when even the level-3 hard clip cannot fit CONTENT_MAX_BYTES. The caller
- *  drops the line with `error content_unrenderable { repo, sha }` (8.5). */
+ *  drops the line with `error content_unrenderable { repo, sha }`. */
 export class ContentUnrenderableError extends Error {
   constructor(bytes: number, limit: number) {
     super(`assembled content is ${bytes} bytes, over the ${limit} byte limit`);
@@ -58,7 +58,7 @@ export const refLabel = (kind: RefKind): string => (kind === 'tag' ? S.tag : S.b
  * USE_COLSPAN selects. Row order is identical in both: the label strip and the
  * body always follow the label/value rows. `useColspan` is a defaulted parameter
  * only so that the golden test can cover both layouts; no module ever passes it,
- * so 8.6 stays a build-time constant.
+ * so the layout stays a build-time constant.
  */
 export function assembleDocument(
   rowsHtml: string,
@@ -75,7 +75,7 @@ export function assembleDocument(
       '</tbody>\n</table></div>'
     );
   }
-  // 8.6: every tag and attribute here is on the documented rich-text list. Block
+  // Every tag and attribute here is on the documented rich-text list. Block
   // elements are full-width by nature, so no attribute is needed.
   return (
     '<div dir="ltr">\n<table dir="ltr" cellpadding="4">\n<tbody>\n' +
@@ -87,7 +87,7 @@ export function assembleDocument(
 }
 
 /**
- * Order is load-bearing and is specified in 8.2:
+ * Order is load-bearing:
  *   sanitize -> truncate the SOURCE -> escape -> insert <br> -> collapse.
  * Truncating before escaping is what stops a slice landing mid-entity.
  */
@@ -107,11 +107,11 @@ export const withLinkBelow = (bodyHtml: string, linkHtml: string): string =>
 export function anchor(url: string | null, text: string, origin: string): string {
   const safe = safeUrl(url, origin); // https only, origin must match; null otherwise
   if (safe) return ` <a href="${escapeHtml(safe)}">${escapeHtml(text)}</a>`;
-  // A rejected URL is still shown, as inert escaped text with no <a> wrapper (8.4 E),
+  // A rejected URL is still shown, as inert escaped text with no <a> wrapper,
   // so a reader can see what was suppressed instead of the field silently vanishing.
   return url ? ` ${plain(url)}` : '';
 }
 
-/** Test-only surface: the 8.6 layout switch is a build-time constant, so the golden
+/** Test-only surface: the colspan layout switch is a build-time constant, so the golden
  *  test for the non-default layout has no other way in. Not for production callers. */
 export const __testOnly = { assembleDocument, USE_COLSPAN };

@@ -2,7 +2,7 @@
 //
 //   pnpm ls --prod --depth Infinity --json | node scripts/check-deps.mjs
 //
-// The rule (5.2): the production tree is exactly `hono` and `zod`, with no transitive
+// The rule: the production tree is exactly `hono` and `zod`, with no transitive
 // tree; `@hono/node-server` is allowed but may peer-depend on `hono` and nothing else.
 
 const ALLOWED_DIRECT = new Set(['hono', 'zod']);

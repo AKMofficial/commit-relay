@@ -18,7 +18,7 @@ export class RelayError extends Error {
   readonly code: RelayErrorCode;
 
   // Redaction happens here, at construction, so no call site can forget it and
-  // no chatbot key can reach a message by way of an interpolated URL (11.3).
+  // no chatbot key can reach a message by way of an interpolated URL.
   constructor(code: RelayErrorCode, message: string) {
     super(redactText(message));
     this.name = 'RelayError';

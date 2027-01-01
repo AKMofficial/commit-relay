@@ -1,5 +1,5 @@
 // Renders the golden fixture into docs/media/message.png. Placeholder data only:
-// a live-room screenshot would carry avatars, the account id and metadata (18.2).
+// a live-room screenshot would carry avatars, the account id and metadata.
 import { deflateSync, inflateSync } from 'node:zlib';
 import {
   existsSync,
@@ -20,7 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..');
 const outFile = join(repoRoot, 'docs', 'media', 'message.png');
 
-/** The 2.2 worked example, verbatim: the only data this image is ever built from. */
+/** The README's worked example, verbatim: the only data this image is ever built from. */
 const view: CommitView = {
   repoFullName: 'your-org/your-repo',
   refKind: 'branch',

@@ -5,11 +5,11 @@ import pushNormal from '../../tests/fixtures/push.normal.json?raw';
 import hmacVectorsRaw from '../../tests/fixtures/hmac-vectors.json?raw';
 
 /** GitHub's vector secret: under the 32-character boot minimum, because this
- *  file never boots the app (15.2). */
+ *  file never boots the app. */
 const VECTOR_SECRET = "It's a Secret to Everybody";
 
 /** Copied rather than imported: importing the harness would pull in the app
- *  module, and 15.2 requires this file to boot nothing. */
+ *  module, and this file must boot nothing. */
 const COMPLIANT_SECRET = 'test-webhook-secret-0000000000000000000000000000';
 
 const encoder = new TextEncoder();
@@ -104,7 +104,7 @@ describe('verifySignature', () => {
   });
 
   it('never decodes the body before verifying', async () => {
-    // 15.4: the primitive touches the body only through crypto.subtle.
+    // The primitive touches the body only through crypto.subtle.
     expect(hmacSource).not.toMatch(/JSON\.parse|TextDecoder|\.toString\(/);
     const [first] = vectors;
     expect(await verifySignature(buffer(first!.body), first!.signature, VECTOR_SECRET)).toBe(true);
@@ -126,7 +126,7 @@ describe('verifySignature', () => {
     expect(await verifySignature(buffer(body), vectorSig, COMPLIANT_SECRET)).toBe(false);
   });
 
-  it('the two line-ending forms of the same zen document share no digest (15.5)', async () => {
+  it('the two line-ending forms of the same zen document share no digest', async () => {
     const lf = new TextEncoder().encode('{\n  "zen": "Keep it logically awesome."\n}\n');
     const crlf = new TextEncoder().encode('{\r\n  "zen": "Keep it logically awesome."\r\n}\r\n');
     const lfSig = 'sha256=df577fbcd2839ba1e5810207d30c35b9e675731b7041d71b85aa04e20c80a2d2';
@@ -140,7 +140,7 @@ describe('verifySignature', () => {
     const bytes = encoder.encode(pushNormal);
     const sig = await sign(bytes, COMPLIANT_SECRET);
     expect(await verifySignature(buffer(bytes), sig, COMPLIANT_SECRET)).toBe(true);
-    // 9.2: re-serializing the same document gives different bytes, hence a
+    // Re-serializing the same document gives different bytes, hence a
     // different digest - the reason the body is never reparsed.
     const reserialized = new TextEncoder().encode(
       JSON.stringify(JSON.parse(new TextDecoder().decode(bytes))),

@@ -1,8 +1,8 @@
 /** Two maps sized independently, so delivery-id churn can never evict a commit
- *  entry (11.1). The delivery id is unsigned; the commit key is authoritative. */
+ *  entry. The delivery id is unsigned; the commit key is authoritative. */
 
 /** GitHub keeps a manual redelivery button for 3 days, so a naive GUID skip
- *  would swallow the operator's retry at exactly the moment they need it (9.8). */
+ *  would swallow the operator's retry at exactly the moment they need it. */
 export type DeliveryOutcome = 'completed' | 'failed';
 
 /** `now` is passed in rather than read, so TTL is testable without a global. */

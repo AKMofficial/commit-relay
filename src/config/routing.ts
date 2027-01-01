@@ -1,4 +1,4 @@
-/** Every glob is compiled once, here, at boot (7.5, 7.6): no payload value is
+/** Every glob is compiled once, here, at boot: no payload value is
  *  ever compiled into a matcher. */
 
 import type {
@@ -40,7 +40,7 @@ function isComplete(t: PartialTarget): t is Required<PartialTarget> {
 export function compileRoutes(config: Config, source: EnvSource): CompiledRouting {
   const doc = config.ROUTES;
 
-  // Evaluated before routing (7.5), and case-insensitively: GitHub repository
+  // Evaluated before routing, and case-insensitively: GitHub repository
   // names are not case-sensitive.
   const allowlist = config.REPO_ALLOWLIST;
   const allowlistMatcher = compileGlobs(allowlist, { caseInsensitive: true });
@@ -76,7 +76,7 @@ export function compileRoutes(config: Config, source: EnvSource): CompiledRoutin
       route?.githubTokenEnv === undefined
         ? (config.GITHUB_TOKEN ?? null)
         : // No fallback to the global token: a typo must not silently defeat the
-          // isolation this field exists to provide (7.5).
+          // isolation this field exists to provide.
           (readValue(source, route.githubTokenEnv) ?? null);
 
     const branches = route?.branches ?? defaultBranches;
@@ -160,7 +160,7 @@ export function compileRoutes(config: Config, source: EnvSource): CompiledRoutin
 
       if (ref.kind === 'tag') {
         // A non-empty list is the only thing that enables tag relaying, and a
-        // tag is NEVER matched against `branches` (7.6).
+        // tag is NEVER matched against `branches`.
         if (match.tags.length === 0) {
           return { skipped: 'tags_disabled', patternsTried: [], matchedRoute: match.matchedRoute };
         }

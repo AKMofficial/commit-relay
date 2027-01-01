@@ -1,5 +1,5 @@
 /** The cursor advances past every terminal state and blocks only on `pending`,
- *  so a merge commit confirmed after enrichment cannot deadlock the queue (9.8). */
+ *  so a merge commit confirmed after enrichment cannot deadlock the queue. */
 
 import type { CommitJob, CommitStats, NormalizedCommit } from './types.ts';
 
@@ -37,7 +37,7 @@ export class Sequence {
   }
 
   /** A late resolution against a non-`pending` job is discarded, which is what
-   *  makes the enrichment deadline safe (failure row 20). */
+   *  makes the enrichment deadline safe. */
   markReady(seq: number, stats: CommitStats | null): boolean {
     const job = this.items[seq];
     if (job === undefined || job.state !== 'pending') return false;
@@ -83,7 +83,7 @@ export class Sequence {
   }
 
   /** The poster parks here instead of polling, so no clock is read in the
-   *  pacing path (4.1). */
+   *  pacing path. */
   changed(): Promise<void> {
     return new Promise<void>((resolve) => this.waiters.push(resolve));
   }

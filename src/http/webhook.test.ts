@@ -30,7 +30,7 @@ const PUSH = loadFixture('push.normal.json');
 
 const encoder = new TextEncoder();
 
-/** 15.5: the signature is over the committed file exactly as GitHub sent it. */
+/** The signature is over the committed file exactly as GitHub sent it. */
 function fixture(text: string): Uint8Array<ArrayBuffer> {
   return encoder.encode(text);
 }
@@ -52,7 +52,7 @@ const FIXTURES: Record<string, string> = {
 };
 
 function toBuffer(bytes: Uint8Array<ArrayBuffer>): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 }
 
 interface Line {
@@ -94,7 +94,7 @@ function handlerWith(tier: AsyncTier, over: Partial<Parameters<typeof createWebh
 }
 
 function request(path: string, init: RequestInit & { duplex?: string } = {}) {
-  return new Request(`https://relay.example${path}`, init as RequestInit);
+  return new Request(`https://relay.example${path}`, init);
 }
 
 async function signedInit(bytes: Uint8Array<ArrayBuffer>, over: Record<string, string> = {}) {
@@ -158,7 +158,7 @@ describe('POST /webhook through the booted app', () => {
   });
 
   it('returns 503 and /healthz 500 when the webhook secret fails the boot rules', async () => {
-    // 15.2: a secret valid for the primitive but invalid for a deployment.
+    // A secret valid for the primitive but invalid for a deployment.
     const env = createEnv({ GITHUB_WEBHOOK_SECRET: "It's a Secret to Everybody" });
     const { ctx } = createCtx();
     const res = await app.request('/webhook', await signedInit(PUSH), env, ctx);
@@ -369,7 +369,7 @@ describe('the size cap', () => {
     }
     expect(res.status).toBe(413);
     expect(pulled).toBeLessThan(NEEDED);
-    // Failure row 5: the bodyLimit mount must not swallow gate 3's log line.
+    // The bodyLimit mount must not swallow gate 3's log line.
     expect(printed.join('\n')).toContain('webhook_body_too_large');
   });
 
@@ -740,7 +740,7 @@ describe('gate 9: payload shape', () => {
 describe('gate 10: filter, route, enqueue', () => {
   it('answers 202 for every committed push fixture', async () => {
     for (const [name, text] of Object.entries(FIXTURES)) {
-      // 9.4: fixtures omitting `sender` are genuine gate-9 rejects.
+      // Fixtures omitting `sender` are genuine gate-9 rejects.
       if (!Object.hasOwn(JSON.parse(text) as object, 'sender')) continue;
       const bytes = fixture(text);
       const env = createEnv({ BRANCHES: 'main,release/**', TAGS: 'v*' });
@@ -891,7 +891,7 @@ describe('per-route webhookSecretEnv', () => {
       JSON.stringify({
         ...JSON.parse(new TextDecoder().decode(PUSH)),
         repository: {
-          ...JSON.parse(new TextDecoder().decode(PUSH)).repository,
+          ...(JSON.parse(new TextDecoder().decode(PUSH)) as { repository: object }).repository,
           full_name: 'unknown-org/unknown-repo',
           name: 'unknown-repo',
           owner: { login: 'unknown-org' },
@@ -930,7 +930,7 @@ describe('per-route webhookSecretEnv', () => {
   it('401s a delivery signed with a different route secret', async () => {
     const { lines, log } = recorder();
     const { jobs, tier } = recorder_tier();
-    // 11.1: the signature is genuine but belongs to a different route.
+    // The signature is genuine but belongs to a different route.
     const res = await handlerWith(tier, { log })(
       request('/webhook', await signedInit(PUSH)),
       routedEnv(),
@@ -959,7 +959,7 @@ describe('per-route webhookSecretEnv', () => {
   });
 });
 
-describe('every post-verification line carries delivery (14.1, 14.3)', () => {
+describe('every post-verification line carries delivery', () => {
   const DELIVERY = '6f1a2b3c-4d5e-6f70-8901-234567890abc';
 
   async function linesFor(
@@ -1095,7 +1095,7 @@ describe('pull request events', () => {
   });
 
   it('422s a malformed pull request body missing pull_request', async () => {
-    const body = encoder.encode(JSON.stringify({ action: 'opened', repository: JSON.parse(prOpened).repository }));
+    const body = encoder.encode(JSON.stringify({ action: 'opened', repository: (JSON.parse(prOpened) as { repository: unknown }).repository }));
     const init = await signedInit(body, { 'x-github-event': 'pull_request' });
     const res = await handler()(request('/webhook', init), createEnv());
     expect(res.status).toBe(422);

@@ -18,7 +18,7 @@ import { createGitHubMock } from './mock-github.ts';
 import { job as makeJob } from './push-job.ts';
 
 /** [W] `src/worker.ts` has no injection seam, so every case terminates before an
- *  outbound call exists: the rollup exceeds CONTENT_MAX_BYTES (10.8). */
+ *  outbound call exists: the rollup exceeds CONTENT_MAX_BYTES. */
 
 const HEALTH_TOKEN = 'health-token-0000';
 
@@ -111,7 +111,7 @@ async function gauges(env: Record<string, unknown>): Promise<Record<string, numb
     ctx as unknown as WorkerCtx,
   );
   expect(res.status).toBe(200);
-  return (await res.json()) as Record<string, number>;
+  return res.json<Record<string, number>>();
 }
 
 describe('the binding-presence branch', () => {
@@ -168,7 +168,7 @@ describe('the binding-presence branch', () => {
 });
 
 describe('a filtered push', () => {
-  it('answers 202 and moves skippedTotal on /health/detail (14.5)', async () => {
+  it('answers 202 and moves skippedTotal on /health/detail', async () => {
     // The fixture pushes refs/heads/main; nothing here allows that branch.
     const env = { ...ENV, BRANCHES: 'release/*' };
     const { ctx, pending } = createCtx();
@@ -230,7 +230,7 @@ describe('the queue handler', () => {
     const before = await gauges(env);
     await worker.queue(
       b as Parameters<typeof worker.queue>[0],
-      env as Parameters<typeof worker.queue>[1],
+      env,
     );
 
     expect(message.acks).toBe(1);
@@ -238,7 +238,7 @@ describe('the queue handler', () => {
     const after = await gauges(env);
     expect((after['droppedTotal'] as number) - (before['droppedTotal'] as number)).toBe(1);
 
-    // 7.2: exactly one config_loaded line, carrying the loader's summary.
+    // Exactly one config_loaded line, carrying the loader's summary.
     const loaded = lines().filter((line) => line['evt'] === 'config_loaded');
     expect(loaded).toHaveLength(1);
     expect(loaded[0]).toMatchObject({ lvl: 'info', tgt: 'workers', asyncTier: 'waitUntil' });
@@ -253,14 +253,14 @@ describe('the queue handler', () => {
 
     await worker.queue(
       b as Parameters<typeof worker.queue>[0],
-      { GITHUB_WEBHOOK_SECRET: 'too-short' } as Parameters<typeof worker.queue>[1],
+      { GITHUB_WEBHOOK_SECRET: 'too-short' },
     );
 
     // Kept for the fix to land, then the DLQ; never silently discarded.
     expect(message.acks).toBe(0);
     expect(message.retries).toEqual([{ delaySeconds: 300 }]);
 
-    // 7.2: the numbered human list, not the bare key names.
+    // The numbered human list, not the bare key names.
     const invalid = lines().filter((line) => line['evt'] === 'config_invalid');
     expect(invalid).toHaveLength(1);
     expect(String(invalid[0]?.['problems'])).toContain(
@@ -279,14 +279,14 @@ describe('the fetch entrypoint', () => {
 
     const health = await worker.fetch(
       new Request('https://relay.example/healthz'),
-      env as WorkerEnv,
+      env,
       ctx as unknown as WorkerCtx,
     );
     expect(health.status).toBe(500);
   });
 });
 
-/** 15.2 queue rows needing a real Basecamp status. `fetchMock` is gone from
+/** Queue cases needing a real Basecamp status. `fetchMock` is gone from
  *  `cloudflare:test`, and `src/worker.ts` binds `globalThis.fetch` with no seam,
  *  so these run at the `consumeJob` boundary on the suite's injected fetch and
  *  apply the handler's own ack/retry rule. `worker.queue` itself is driven
@@ -377,7 +377,7 @@ describe('invalid config on GET', () => {
     const { ctx } = createCtx();
     const res = await worker.fetch(
       new Request('https://relay.example/webhook', { method: 'GET' }),
-      env as WorkerEnv,
+      env,
       ctx as unknown as WorkerCtx,
     );
     expect(res.status).toBe(404);

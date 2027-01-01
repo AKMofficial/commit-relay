@@ -1,5 +1,5 @@
 /** One commit at a time in strict `seq` order, paced with `await deps.sleep()`
- *  and never a clock delta (4.1). */
+ *  and never a clock delta. */
 
 import { flipsConfigHealth } from '../basecamp/classify.ts';
 import { postLine } from '../basecamp/client.ts';
@@ -105,7 +105,7 @@ async function postContent(
 ): Promise<PostResult> {
   const startedAt = deps.now();
   // The precision-tuned pass, not redactText: the log rules would rewrite
-  // ordinary commit prose in the room (11.1).
+  // ordinary commit prose in the room.
   const result = await postLine(redactOutbound(content), ctx.target, ctx.config, {
     fetch: deps.fetchImpl,
     sleep: deps.sleep,
@@ -139,10 +139,10 @@ function recordFatal(result: PostResult, push: Postable, line: PostedLine, deps:
     ...line.extra,
   });
   if (!flipsConfigHealth(result.status)) return;
-  // Row 25: a rotated key is otherwise invisible - every push still returns 202
+  // A rotated key is otherwise invisible - every push still returns 202
   // and the room simply goes quiet - so this is what pages an operator.
   deps.metrics.noteTargetHealth(targetKey(push), false);
-  // Collapsed to once per repo per hour, not once per commit (14.2).
+  // Collapsed to once per repo per hour, not once per commit.
   if (!throttled(`auth:${push.repoFullName}`, AUTH_LOG_WINDOW_MS, deps.now())) return;
   deps.log('error', 'basecamp_terminal', {
     deliveryId: push.deliveryId,
@@ -246,7 +246,7 @@ export async function runPoster(
 }
 
 /** No GitHub call at all: not fetching per-commit stats is the saving the
- *  rollup exists for (9.8). */
+ *  rollup exists for. */
 export async function postRollupJob(
   push: PushJob,
   deps: Deps,

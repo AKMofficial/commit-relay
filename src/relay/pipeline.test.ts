@@ -12,6 +12,7 @@ import mergeStats from '../../tests/fixtures/commit.stats.merge.json?raw';
 import plainStats from '../../tests/fixtures/commit.stats.json?raw';
 import { createSubrequestBudget } from '../core/subrequests.ts';
 import { pullRequestJob } from '../../tests/push-job.ts';
+import { urlOf } from '../../tests/harness.ts';
 
 interface LogLine {
   level: LogLevel;
@@ -117,12 +118,13 @@ function createHarness(options: HarnessOptions = {}): Harness {
     deps: undefined as unknown as Deps,
   };
 
-  const fetchImpl = (async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
-    const url = typeof input === 'string' ? input : input.toString();
+  const fetchImpl = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
+    const url = urlOf(input);
     if (url.includes('/lines.json')) {
       inFlightBasecamp += 1;
       harness.maxInFlightBasecamp = Math.max(harness.maxInFlightBasecamp, inFlightBasecamp);
-      basecampBodies.push(String(init?.body ?? ''));
+      // The poster always sends a JSON string body.
+      basecampBodies.push(typeof init?.body === 'string' ? init.body : '');
       const call = basecampCalls;
       basecampCalls += 1;
       await Promise.resolve();
@@ -139,7 +141,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
     } finally {
       inFlightGithub -= 1;
     }
-  }) as unknown as typeof fetch;
+  };
 
   let clock = 1_000;
   const config = makeConfig(options.config);

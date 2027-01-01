@@ -1,5 +1,5 @@
-/** Every skip decision plus a reason code and the patterns that were tried
- *  (7.6, 9.8). No I/O: the only injected capability is the logger. */
+/** Every skip decision plus a reason code and the patterns that were tried.
+ *  No I/O: the only injected capability is the logger. */
 
 import type { LogFn } from '../obs/log.ts';
 import type { Metrics } from '../obs/metrics.ts';
@@ -24,7 +24,7 @@ export interface DecideContext {
   log: LogFn;
   deliveryId: string;
   /** Every skip is counted here: `skippedTotal` is the branch-allowlist
-   *  diagnostic of 14.5 and has to move when a push is filtered out. */
+   *  diagnostic on /health/detail and has to move when a push is filtered out. */
   metrics?: Metrics;
 }
 
@@ -49,7 +49,7 @@ export type PushDecision =
       commits: NormalizedCommit[];
       ref: ParsedRef;
       /** Ids whose message looks like a merge. The authoritative `parents.length`
-       *  check runs after enrichment (9.8), so these are flagged, not dropped. */
+       *  check runs after enrichment, so these are flagged, not dropped. */
       mergeCandidates: ReadonlySet<string>;
       route: RouteMatch;
     };
@@ -76,7 +76,7 @@ export function decidePush(
   const parsedRef = classified.kind === 'branch' || classified.kind === 'tag' ? classified : null;
 
   // Every skip is `info`, never `debug`: "my push did not appear" is the number
-  // one support report and the answer has to be at the default log level (7.6).
+  // one support report and the answer has to be at the default log level.
   const logSkip = (
     reason: SkipReason,
     matchedRoute: string | null,
@@ -107,7 +107,7 @@ export function decidePush(
   };
 
   // Before any field of a deleted ref is dereferenced: this is the row that
-  // prevents a null-deref on `head_commit` (9.8).
+  // prevents a null-deref on `head_commit`.
   if (event.deleted) return skip('branch_deleted', null);
   if (classified.kind === 'too_long') return skip('skip_ref_too_long', null);
   if (classified.kind === 'unknown') return skip('skip_not_a_ref', null);
@@ -125,7 +125,7 @@ export function decidePush(
   }
 
   // A branch create only; a tag's `before` is all zeros on every first push and
-  // has its own rollup-free path (9.8). A new branch that brings its own commits
+  // has its own rollup-free path. A new branch that brings its own commits
   // posts them one by one like any other push, so the messages are visible; only
   // a branch with nothing new on it (cut from an existing commit) rolls up.
   const branchCreate = ref.kind === 'branch' && event.before === ZERO_SHA && event.created;
@@ -156,7 +156,7 @@ export function decidePush(
     return skip('no_commits', route.matchedRoute);
   }
 
-  // Either reading of GitHub's array cap collapses the push to one line (9.8).
+  // Either reading of GitHub's array cap collapses the push to one line.
   if (
     survivors.length > route.options.maxCommitsPerPush ||
     event.commits.length >= COMMITS_ARRAY_CAP

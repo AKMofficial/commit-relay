@@ -79,7 +79,7 @@ const COMMIT_ROWS = [
   '</td></tr>',
 ];
 
-// Section 8.1, verbatim.
+// The golden commit table, verbatim.
 const GOLDEN_8_1 = doc(
   '<div dir="ltr"><table dir="ltr" cellpadding="4">',
   '<tbody>',
@@ -92,7 +92,7 @@ const GOLDEN_8_1 = doc(
   '</table></div>',
 );
 
-// Section 8.4 E, verbatim, kind: 'cap'.
+// The golden rollup table, verbatim, kind: 'cap'.
 const GOLDEN_ROLLUP_CAP = doc(
   '<div dir="ltr"><table dir="ltr" cellpadding="4">',
   '<tbody>',
@@ -115,7 +115,7 @@ const GOLDEN_ROLLUP_CAP = doc(
   '</table></div>',
 );
 
-// Section 8.6, verbatim: the colspan-free block-sibling layout.
+// The colspan-free layout, verbatim: the colspan-free block-sibling layout.
 const GOLDEN_8_6 = doc(
   '<div dir="ltr">',
   '<table dir="ltr" cellpadding="4">',
@@ -130,7 +130,7 @@ const GOLDEN_8_6 = doc(
 );
 
 describe('buildCommitTable golden output', () => {
-  it('matches the literal of section 8.1 byte for byte', () => {
+  it('matches the golden commit table byte for byte', () => {
     expect(buildCommitTable(commit, lim)).toBe(GOLDEN_8_1);
   });
 
@@ -450,7 +450,7 @@ describe('hrefs', () => {
 });
 
 describe('buildRollupTable', () => {
-  it('matches the literal of section 8.4 E byte for byte for kind cap', () => {
+  it('matches the golden rollup table byte for byte for kind cap', () => {
     expect(buildRollupTable(rollup, lim)).toBe(GOLDEN_ROLLUP_CAP);
   });
 
@@ -539,14 +539,14 @@ describe('buildRollupTable', () => {
   });
 });
 
-describe('the 8.6 colspan-free layout', () => {
+describe('the colspan-free layout', () => {
   it('produces the block-sibling document byte for byte', () => {
     const rows = COMMIT_ROWS.map((line) => `${line}\n`).join('');
     const body = `Fix crash when the config file is empty<br><br>Fixes #12${VIEW_COMMIT}`;
     expect(assembleDocument(rows, S.commitMessage, body, false)).toBe(GOLDEN_8_6);
   });
 
-  it('produces the section 8.1 document when the switch is on', () => {
+  it('produces the golden commit table when the switch is on', () => {
     const rows = COMMIT_ROWS.map((line) => `${line}\n`).join('');
     const body = `Fix crash when the config file is empty${VIEW_COMMIT}`;
     expect(assembleDocument(rows, S.commitMessage, body, true)).toBe(GOLDEN_8_1);

@@ -1,4 +1,4 @@
-// Offline stand-in for the Basecamp chatbot lines endpoint (17.1). Node-only:
+// Offline stand-in for the Basecamp chatbot lines endpoint. Node-only:
 // scripts/ sits outside src/, so node:* is allowed here.
 import { appendFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -60,7 +60,7 @@ const server = createServer((req, res) => {
       try {
         const parsed: unknown = JSON.parse(raw);
         if (parsed !== null && typeof parsed === 'object' && 'content' in parsed) {
-          content = String((parsed as { content: unknown }).content);
+          content = String(parsed.content);
         }
       } catch {
         // Not JSON: print whatever arrived, which is itself the interesting signal.

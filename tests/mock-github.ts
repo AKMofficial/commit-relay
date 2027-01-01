@@ -4,7 +4,7 @@
 import statsJson from './fixtures/commit.stats.json?raw';
 import statsMergeJson from './fixtures/commit.stats.merge.json?raw';
 
-/** The failure modes 9.5 requires the enricher to survive. `timeout` uses the
+/** The failure modes the enricher must survive. `timeout` uses the
  *  real `AbortSignal.timeout` rejection: deterministic where a stall is not. */
 export type GitHubFailure = 'not_found' | 'forbidden' | 'rate_limited' | 'server_error' | 'timeout';
 

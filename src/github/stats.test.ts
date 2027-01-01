@@ -5,6 +5,7 @@ import { resolveStatsMode, requireLineStatsViolated } from './token.ts';
 import { commitUrl, isValidSegment, isValidSha, splitFullName } from './url.ts';
 import single from '../../tests/fixtures/commit.stats.json' with { type: 'json' };
 import merge from '../../tests/fixtures/commit.stats.merge.json' with { type: 'json' };
+import { urlOf } from '../../tests/harness.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 const API_BASE = 'https://api.github.com';
@@ -31,7 +32,7 @@ function harness(impl: (call: number) => Response | Promise<Response>): Harness 
   };
   const fetchImpl = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const n = calls.length;
-    calls.push({ url: String(input), headers: new Headers(init?.headers) });
+    calls.push({ url: urlOf(input), headers: new Headers(init?.headers) });
     return await impl(n);
   }) as typeof fetch;
   return {
@@ -159,7 +160,7 @@ describe('fetchCommitStats', () => {
     h.deps.fetchImpl = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       inits.push(init ?? {});
       return fetchImpl(input, init);
-    }) as typeof fetch;
+    });
     const out = await fetchCommitStats(request({ token: 'ghp_x' }), h.deps);
     expect(out).toEqual({ stats: null });
     expect(inits).toHaveLength(1);
