@@ -16,8 +16,8 @@ importers:
   .:
     dependencies:
       hono:
-        specifier: ^4.13.28
-        version: 4.13.28
+        specifier: ^5.0.5
+        version: 5.0.5
       zod:
         specifier: '>=4.6.6 <5'
         version: 4.6.7
@@ -46,7 +46,7 @@ importers:
     optionalDependencies:
       '@hono/node-server':
         specifier: ^2.1.13
-        version: 2.1.13(hono@4.13.28)
+        version: 2.1.13(hono@5.0.5)
 
 packages:
 
@@ -1071,9 +1071,9 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@4.13.28:
-    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.5:
+    resolution: {integrity: sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw==}
+    engines: {node: '>=22.12.0'}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -1655,9 +1655,9 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@hono/node-server@2.1.13(hono@4.13.28)':
+  '@hono/node-server@2.1.13(hono@5.0.5)':
     dependencies:
-      hono: 4.13.28
+      hono: 5.0.5
     optional: true
 
   '@humanfs/core@0.19.2':
@@ -2368,7 +2368,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@4.13.28: {}
+  hono@5.0.5: {}
 
   hookified@1.15.1: {}
 
